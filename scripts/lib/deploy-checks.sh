@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# Checks `scripts/deploy-cloudflare.sh` runs around a deploy. Sourced, not
+# What `scripts/deploy-cloudflare.sh` runs around a deploy. Sourced, not
 # executed; `tests/deploy_checks.rs` runs each function on fixtures.
 
 # Refuse to build unless the sibling checkouts are exactly what CI builds.
@@ -12,7 +12,8 @@
 # read from ci.yml so there is one source for them.
 #
 # Usage: check_sibling_pins SITE_ROOT
-# Prints one line per problem to stderr and returns 1 if there is any.
+# Prints each problem to stderr, with the command that puts a checkout at its
+# pin, and returns 1 if there is any. It changes no checkout.
 check_sibling_pins() {
   local site_root=$1
   local ci_yml="$site_root/.github/workflows/ci.yml"
@@ -34,7 +35,7 @@ check_sibling_pins() {
     fi
     if [[ "$have" != "$want" ]]; then
       echo "error: $dir is at $have, but ci.yml pins $var $want" >&2
-      echo "       check it out with: git -C $dir checkout --detach $want" >&2
+      echo "       put it there with: git -C $dir fetch origin && git -C $dir checkout --detach $want" >&2
       failed=1
     fi
     dirty=$(git -C "$dir" status --porcelain)
@@ -47,6 +48,43 @@ check_sibling_pins() {
     fi
   done
   return "$failed"
+}
+
+# Get the impresspress CLI, which builds and deploys the site.
+#
+# Usage: impresspress_cli SITE_ROOT
+# Prints the path of the program: the one $IMPRESSPRESS_BIN names, or else the
+# one cargo builds in ../impresspress, which check_sibling_pins has found at
+# IMPRESSPRESS_REF. The CLI and the Worker are then of one commit; of two
+# releases, they refuse each other. That is why an `impresspress` on PATH, or
+# one that an earlier commit left in ../impresspress/target, is not taken as it
+# is: cargo builds the program again unless it is of this commit already.
+# One line on stderr names the program and its commit. Returns 1, and says why
+# on stderr, when $IMPRESSPRESS_BIN is no program or when cargo cannot build it.
+impresspress_cli() {
+  local dir commit program
+  dir=$(cd "$1/../impresspress" && pwd) || return 1
+  commit=$(git -C "$dir" rev-parse --verify HEAD) || return 1
+  if [[ -n "${IMPRESSPRESS_BIN:-}" ]]; then
+    if [[ ! -f "$IMPRESSPRESS_BIN" || ! -x "$IMPRESSPRESS_BIN" ]]; then
+      echo "error: IMPRESSPRESS_BIN names $IMPRESSPRESS_BIN, which is not a program" >&2
+      return 1
+    fi
+    echo "impresspress CLI: $IMPRESSPRESS_BIN, named by IMPRESSPRESS_BIN; it has to be of commit $commit" >&2
+    echo "$IMPRESSPRESS_BIN"
+    return 0
+  fi
+  if [[ ! -d "$dir/crates/impresspress-web/pkg" ]]; then
+    echo "error: the impresspress CLI holds a copy of the browser package, which is not built:" >&2
+    echo "       $dir/crates/impresspress-web/pkg is not there." >&2
+    echo "       Run \`just build\` in $dir once; it builds the package and the CLI." >&2
+    return 1
+  fi
+  program="$dir/target/release-native/impresspress"
+  (cd "$dir" && cargo build --locked --package impresspress --profile release-native \
+    --target-dir target) >&2 || return 1
+  echo "impresspress CLI: $program, built from commit $commit" >&2
+  echo "$program"
 }
 
 # Request URL once, writing the response headers to HEADERS_FILE and the
@@ -128,7 +166,10 @@ health_gate_retry_delay() {
 #     tell those apart, so it reads them all as an outage; the one retry
 #     usually turns a fault into its 500 (the retry becomes the rebuild
 #     owner, or lands in the fault's window). The root fix, a waiter
-#     answering the owner's class, is impresspress's.
+#     answering the owner's class, is impresspress's. A Worker without a
+#     usable WAFER_RUN__AUTH__JWT_SECRET sends one too, but no version gets
+#     here with that: `impresspress deploy` sets the secret when there is none
+#     and stops when it is too short.
 #  4. JSON that is not the health body (the four lists, and `runtime` with a
 #     string `status`) → rollback.
 #  5. `broken` entries (a required key unset) or `failed` entries (the config

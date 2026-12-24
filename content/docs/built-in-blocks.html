@@ -6,34 +6,43 @@ ACTIVE: built-in-blocks
 <h2>Built-in Blocks</h2>
 <p>wafer ships with ready-to-use blocks in the <code>wafer-run</code> namespace.</p>
 
-<h3>wafer-run/http-server</h3>
-<p>Batteries-included HTTP server. Registers a flow that chains security-headers, CORS, readonly-guard, rate-limiting, monitoring, and the config-driven router — plus the HTTP listener that binds to a port. One call to set up a complete server:</p>
-<pre><code>wafer_core::flows::http_server::register(&amp;mut w, json!({
-    "listen": "0.0.0.0:8080",
+<h3 id="http-server">wafer-run/http-server</h3>
+<p>Batteries-included HTTP server: a flow that chains security-headers, CORS, readonly-guard, rate-limiting, monitoring, and the config-driven router — plus the HTTP listener that binds to a port. It lives in the <code>wafer-flow-http-server</code> crate. Add the flow and its config to set up a complete server:</p>
+<pre><code>w.add_flow_json(wafer_flow_http_server::FLOW_JSON)?;
+w.add_block_config(wafer_flow_http_server::FLOW_ID, json!({
+    "listen": "127.0.0.1:8080",
     "routes": [
-        { "path": "/api/users", "actions": ["retrieve"], "block": "list-users" },
-        { "path": "/api/users/{id}", "block": "get-user" },
+        { "path": "/api/users", "actions": ["retrieve"], "block": "my-app/list-users" },
+        { "path": "/api/users/{id}", "block": "my-app/get-user" },
         { "path": "/**", "block": "wafer-run/web" }
     ]
 }));</code></pre>
 <p>Config:</p>
 <ul>
-    <li><code>listen</code> — the address to listen on (default: <code>"0.0.0.0:8080"</code>)</li>
+    <li><code>listen</code> — the address to listen on, as <code>host:port</code>. Required: there is no default. <code>127.0.0.1</code> answers this machine only, <code>0.0.0.0</code> answers the whole network.</li>
     <li><code>routes</code> — route array passed to <code>wafer-run/router</code> (see below)</li>
+    <li>the limits, timeouts and <code>trusted_proxies</code> of <code>wafer-run/http-listener</code> (see below)</li>
 </ul>
 <p>The config is automatically split and distributed to the underlying blocks. You can still override individual block configs (e.g. <code>wafer-run/cors</code>) separately.</p>
 
 <h3>wafer-run/http-listener</h3>
-<p>Low-level HTTP transport block that listens for HTTP requests, converts them to standard WAFER messages, and converts results back to HTTP responses. Most users should use <code>wafer-run/http-server</code> instead. Configured as a block config (not a flow node) — it spawns its own TCP listener on startup.</p>
+<p>Low-level HTTP transport block that listens for HTTP requests, converts them to standard WAFER messages, and converts results back to HTTP responses. Most users should use <code>wafer-run/http-server</code> instead. Configured as a block config (not a flow node) — it opens its port on startup, and <code>start()</code> returns an error when it cannot, for example because the port is taken.</p>
 <p>Config:</p>
 <ul>
     <li><code>flow</code> — the flow ID to execute for each request (mutually exclusive with <code>block</code>)</li>
     <li><code>block</code> — a single block to dispatch to (mutually exclusive with <code>flow</code>)</li>
-    <li><code>listen</code> — the address to listen on (e.g. <code>"0.0.0.0:8090"</code>)</li>
+    <li><code>listen</code> — the address to listen on (e.g. <code>"127.0.0.1:8090"</code>). Required with a <code>flow</code> or a <code>block</code>; without one of them, no port is opened.</li>
+    <li><code>trusted_proxies</code> — comma-separated IP addresses and CIDR ranges of the reverse proxies whose <code>X-Forwarded-For</code> names the client (default: empty, which ignores the header)</li>
+    <li><code>max_body_bytes</code> — largest request body; a larger one is answered with <code>413</code> (default: <code>10485760</code>, 10 MiB)</li>
+    <li><code>max_connections</code> — connections open at the same time; further clients wait (default: <code>1024</code>)</li>
+    <li><code>header_read_timeout_secs</code> — time to send the request line and headers, and how long an idle connection stays open (default: <code>30</code>)</li>
+    <li><code>body_read_timeout_secs</code> — time to send the whole body; a slower one is answered with <code>408</code> (default: <code>120</code>)</li>
+    <li><code>write_timeout_secs</code> — time a response may wait for a client that stops reading (default: <code>60</code>)</li>
+    <li><code>shutdown_grace_secs</code> — time open requests get to finish at shutdown (default: <code>10</code>)</li>
 </ul>
 <pre><code>w.add_block_config("wafer-run/http-listener", json!({
     "flow": "my-flow",
-    "listen": "0.0.0.0:8090"
+    "listen": "127.0.0.1:8090"
 }));</code></pre>
 
 <h3>wafer-run/router</h3>
@@ -50,46 +59,57 @@ ACTIVE: built-in-blocks
 </ul>
 <p>Action mapping: <code>GET</code>/<code>HEAD</code> &rarr; <code>retrieve</code>, <code>POST</code> &rarr; <code>create</code>, <code>PUT</code>/<code>PATCH</code> &rarr; <code>update</code>, <code>DELETE</code> &rarr; <code>delete</code>, <code>OPTIONS</code> &rarr; <code>execute</code>.</p>
 <p>Path variables captured by <code>{var}</code> patterns are set as <code>req.param.var</code> in the message meta. Routes are evaluated in order — the first match wins.</p>
-<pre><code>{
-    "block": "wafer-run/router",
-    "config": {
-        "routes": [
-            { "path": "/users", "actions": ["retrieve"], "block": "my-app/list-users" },
-            { "path": "/users/{id}", "actions": ["retrieve"], "block": "my-app/get-user" },
-            { "path": "/users", "actions": ["create"], "block": "my-app/create-user" },
-            { "path": "/health", "block": "my-app/health" }
-        ]
-    }
-}</code></pre>
+<pre><code>w.add_block_config("wafer-run/router", json!({
+    "routes": [
+        { "path": "/users", "actions": ["retrieve"], "block": "my-app/list-users" },
+        { "path": "/users/{id}", "actions": ["retrieve"], "block": "my-app/get-user" },
+        { "path": "/users", "actions": ["create"], "block": "my-app/create-user" },
+        { "path": "/health", "block": "my-app/health" }
+    ]
+}));</code></pre>
 
 <h3>wafer-run/security-headers</h3>
-<p>Adds standard security headers to all responses: <code>X-Content-Type-Options</code>, <code>X-Frame-Options</code>, <code>X-XSS-Protection</code>, <code>Referrer-Policy</code>, <code>Strict-Transport-Security</code>, <code>Content-Security-Policy</code>, and <code>Permissions-Policy</code>.</p>
-<p>Config: <code>csp</code> — override the default Content-Security-Policy value.</p>
+<p>Adds standard security headers to all responses: <code>X-Content-Type-Options</code>, <code>X-Frame-Options</code>, <code>Referrer-Policy</code>, <code>Strict-Transport-Security</code>, <code>Content-Security-Policy</code>, and <code>Permissions-Policy</code>.</p>
+<p>Config:</p>
+<ul>
+    <li><code>csp</code> — Content-Security-Policy directives, merged on top of the block's own policy (default: empty). They can extend it, not weaken it: a script source that admits any origin, <code>'unsafe-eval'</code> and <code>frame-ancestors</code> are among what is refused, with a line in the log.</li>
+    <li><code>frame_ancestors</code> — who may show the site in a frame: <code>none</code>, or <code>self</code> for its own pages (default: <code>none</code>)</li>
+    <li><code>cross_origin_isolation</code> — <code>none</code>, <code>credentialless</code> or <code>require-corp</code>; the last two isolate the page from other origins (default: <code>none</code>)</li>
+    <li><code>allow_blob_workers</code> — <code>true</code> lets a page start a worker from a <code>blob:</code> URL (default: <code>false</code>)</li>
+</ul>
 
 <h3>wafer-run/cors</h3>
 <p>Handles CORS preflight (<code>OPTIONS</code>) requests and injects <code>Access-Control-*</code> headers. Supports origin allowlisting, credentials, and configurable max-age.</p>
 <p>Config:</p>
 <ul>
-    <li><code>allowed_origins</code> — comma-separated origins or <code>*</code> (default: <code>*</code>)</li>
+    <li><code>allowed_origins</code> — comma-separated origins or a JSON array of them, or <code>*</code> for any. There is no default: while it is not set, every cross-origin request is denied. Credentials are allowed for an origin that is listed, not for <code>*</code>.</li>
     <li><code>allowed_methods</code> — allowed HTTP methods (default: <code>GET, POST, PUT, PATCH, DELETE, OPTIONS</code>)</li>
     <li><code>allowed_headers</code> — allowed headers (default: <code>Content-Type, Authorization, X-Requested-With</code>)</li>
     <li><code>max_age</code> — preflight cache duration in seconds (default: <code>86400</code>)</li>
 </ul>
 
 <h3>wafer-run/ip-rate-limit</h3>
-<p>Per-IP sliding-window rate limiting. Returns <code>429 Too Many Requests</code> when the limit is exceeded and sets <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>, and <code>Retry-After</code> headers.</p>
+<p>Per-IP rate limiting over a fixed window. Returns <code>429 Too Many Requests</code> when the limit is exceeded and sets <code>X-RateLimit-Limit</code>, <code>X-RateLimit-Remaining</code>, and <code>Retry-After</code> headers.</p>
 <p>Config:</p>
 <ul>
-    <li><code>max_requests</code> — max requests per window (default: <code>1000</code>)</li>
+    <li><code>max_requests</code> — max requests per window; <code>0</code> turns the limit off (default: <code>1000</code>)</li>
     <li><code>window_seconds</code> — window duration in seconds (default: <code>60</code>)</li>
+    <li><code>ipv6_prefix</code> — how many leading bits of an IPv6 address stand for one client (default: <code>64</code>)</li>
 </ul>
 
 <h3>wafer-run/readonly-guard</h3>
-<p>Rejects write operations (<code>create</code>, <code>update</code>, <code>delete</code> actions) with <code>403 Forbidden</code> when read-only mode is enabled.</p>
+<p>When read-only mode is enabled, lets through <code>retrieve</code> and <code>list</code> actions and CORS preflights, and rejects every other action with <code>403 Forbidden</code>.</p>
 <p>Config: <code>readonly</code> — set to <code>"true"</code> to enable (default: <code>"false"</code>).</p>
 
 <h3>wafer-run/monitoring</h3>
-<p>Tracks request metrics: total count, error count, status code distribution, and path frequency. Exposes a stats endpoint at <code>/_stats</code> or <code>/_monitoring</code> that returns JSON with uptime and request data.</p>
+<p>Counts requests: the total, and one count for each route that a block declares. A path that no block declares counts as <code>(unmatched)</code>. A stats endpoint returns the counts and the uptime as JSON.</p>
+<p>Config:</p>
+<ul>
+    <li><code>stats_path</code> — path of the stats endpoint (default: <code>/_stats</code>)</li>
+    <li><code>monitoring_path</code> — a second path for the same stats (default: <code>/_monitoring</code>)</li>
+    <li><code>stats_access</code> — who may read the stats (default: <code>roles</code>). With <code>roles</code>, a caller who has one of <code>stats_roles</code>: a step that authenticates the caller has to run before this block, and the <code>wafer-run/http-server</code> flow has none. With <code>loopback</code>, a caller on the same machine; do not use it behind a reverse proxy on that machine.</li>
+    <li><code>stats_roles</code> — comma-separated roles (default: <code>admin</code>)</li>
+</ul>
 
 <h3>wafer-run/auth</h3>
 <p>Authentication and role-based access control, absorbing what used to be the
@@ -102,32 +122,29 @@ tokens, <code>sb_</code>-prefixed API keys, and httpOnly session cookies; sets
 protected handlers.</p>
 
 <h3>wafer-run/web</h3>
-<p>Static file server with MIME detection, SPA support, and intelligent caching. Blocks path traversal and dotfile access.</p>
+<p>Static file server with MIME detection, SPA support, and intelligent caching. Blocks path traversal and dotfile access. It lives in the <code>wafer-block-web</code> crate, which <code>use wafer_block_web as _;</code> links into your program. The files come from <code>wafer-run/storage</code>, so your program registers a storage service too.</p>
 <p>Config:</p>
 <ul>
-    <li><code>web_root</code> — directory to serve from (default: <code>"./public"</code>)</li>
-    <li><code>web_prefix</code> — URL prefix to strip (default: empty)</li>
+    <li><code>web_root</code> — storage folder to serve from, inside the block's own <code>wafer-run/web</code> folder (default: <code>"public"</code>, which is <code>wafer-run/web/public</code>)</li>
+    <li><code>web_prefix</code> — URL prefix to strip; a path outside it is not found (default: empty)</li>
     <li><code>web_spa</code> — serve index.html for missing routes (default: <code>"false"</code>)</li>
     <li><code>web_index</code> — index filename (default: <code>"index.html"</code>)</li>
     <li><code>cache_max_age</code> — cache duration in seconds (default: <code>3600</code>)</li>
     <li><code>immutable_max_age</code> — cache duration for hashed assets (default: <code>31536000</code>)</li>
+    <li><code>cache_mode</code> — <code>normal</code>, or <code>no-cache</code> to have browsers ask again for every file (default: <code>normal</code>)</li>
 </ul>
 
 <h2>Pre-built Flows</h2>
-<p>The <code>wafer-run/http-server</code> flow chains all infrastructure blocks (security-headers &rarr; cors &rarr; readonly-guard &rarr; ip-rate-limit &rarr; monitoring &rarr; router) and is the recommended starting point for HTTP servers. Register it with <code>wafer_core::flows::http_server::register(&amp;mut w, config)</code>.</p>
+<p>The <code>wafer-run/http-server</code> flow chains all infrastructure blocks (security-headers &rarr; cors &rarr; readonly-guard &rarr; ip-rate-limit &rarr; monitoring &rarr; router) and is the recommended starting point for HTTP servers. Add it with its config as <a href="#http-server">shown above</a>.</p>
 <p>For custom flows, compose blocks directly in your flow definition:</p>
 <pre><code>{
     "id": "my-flow",
-    "root": {
-        "block": "wafer-run/security-headers",
-        "next": [{
-            "block": "wafer-run/cors",
-            "next": [{
-                "block": "wafer-run/auth",
-                "next": [{
-                    "block": "my-handler"
-                }]
-            }]
-        }]
-    }
+    "name": "My flow",
+    "version": "0.1.0",
+    "steps": [
+        { "id": "security-headers", "block": "wafer-run/security-headers" },
+        { "id": "cors", "block": "wafer-run/cors" },
+        { "id": "ip-rate-limit", "block": "wafer-run/ip-rate-limit" },
+        { "id": "handler", "block": "my-app/handler" }
+    ]
 }</code></pre>

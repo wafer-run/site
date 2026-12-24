@@ -1,10 +1,13 @@
-//! The checks `scripts/deploy-cloudflare.sh` runs around a deploy
+//! What `scripts/deploy-cloudflare.sh` runs around a deploy
 //! (scripts/lib/deploy-checks.sh), on fixtures, without deploying:
 //!
 //! - `check_sibling_pins` refuses unless `../wafer-run` and `../impresspress`
 //!   are clean checkouts at the pins in `.github/workflows/ci.yml`. The
 //!   fixture's ci.yml is this repo's own with only the two pin values
 //!   replaced, so the check parses the real file's layout.
+//! - `impresspress_cli` takes the program `IMPRESSPRESS_BIN` names, or has
+//!   cargo build it in `../impresspress` — run against a stub `cargo` that
+//!   logs every call.
 //! - `health_gate_verdict` keeps the new version only for the answers an
 //!   outage gives, and rolls back on every other non-200, including bodies
 //!   the health block never sends; `health_gate_retry_delay` asks once more
@@ -16,6 +19,7 @@
 //!   wrangler's JSON from fixtures.
 
 use std::{
+    ffi::OsString,
     path::{Path, PathBuf},
     process::{Command, Output},
 };
@@ -139,6 +143,20 @@ fn run_lib_in<A: AsRef<std::ffi::OsStr>>(
     child.wait_with_output().expect("wait for bash")
 }
 
+/// Write `text` to `path` as a program.
+fn write_program(path: &Path, text: &str) {
+    use std::os::unix::fs::PermissionsExt as _;
+    std::fs::write(path, text).expect("write the program");
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+}
+
+/// This process's `PATH`, with the programs in `dir` first.
+fn path_with(dir: &Path) -> OsString {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::join_paths(std::iter::once(dir.into()).chain(std::env::split_paths(&path)))
+        .expect("a PATH")
+}
+
 fn stdout(out: &Output) -> String {
     String::from_utf8_lossy(&out.stdout).trim().to_string()
 }
@@ -172,6 +190,11 @@ fn a_sibling_at_another_commit_is_refused() {
         "{err}"
     );
     assert!(!err.contains("IMPRESSPRESS_REF"), "{err}");
+    // It names the command that puts the checkout at its pin, and leaves the
+    // checkout to its owner.
+    let pin = git(&ws.wafer_run, &["rev-parse", "HEAD@{1}"]);
+    assert!(err.contains(&format!("checkout --detach {pin}\n")), "{err}");
+    assert_eq!(git(&ws.wafer_run, &["rev-parse", "HEAD"]), ws.wafer_run_old);
 }
 
 #[test]
@@ -228,6 +251,138 @@ fn a_ci_yml_without_a_pin_is_refused() {
         "{}",
         stderr(&out)
     );
+}
+
+/// The programs `impresspress_cli` finds on its `PATH`: a `cargo` that logs
+/// its calls and leaves the CLI where the real one does, and an
+/// `impresspress` of who knows which commit.
+struct Tools(tempfile::TempDir);
+
+impl Tools {
+    fn new() -> Self {
+        let dir = tempfile::tempdir().expect("tools dir");
+        let log = dir.path().join("calls.log");
+        write_program(
+            &dir.path().join("cargo"),
+            &format!(
+                r#"#!/usr/bin/env bash
+echo "$PWD: $*" >>"{log}"
+mkdir -p target/release-native
+install -m 755 /dev/null target/release-native/impresspress
+"#,
+                log = log.display(),
+            ),
+        );
+        write_program(&dir.path().join("impresspress"), "#!/bin/sh\nexit 99\n");
+        Self(dir)
+    }
+
+    fn cargo_calls(&self) -> String {
+        std::fs::read_to_string(self.0.path().join("calls.log")).unwrap_or_default()
+    }
+
+    /// Run `impresspress_cli` for `ws`, with `IMPRESSPRESS_BIN` as `named`.
+    fn cli(&self, ws: &Workspace, named: Option<&Path>) -> Output {
+        let mut cmd = Command::new("bash");
+        cmd.env("PATH", path_with(self.0.path()));
+        match named {
+            Some(program) => cmd.env("IMPRESSPRESS_BIN", program),
+            None => cmd.env_remove("IMPRESSPRESS_BIN"),
+        };
+        run_lib_in(
+            cmd,
+            r#"impresspress_cli "$1""#,
+            &[ws.site.as_os_str()],
+            None,
+        )
+    }
+}
+
+#[test]
+fn the_cli_is_built_from_the_sibling_checkout() {
+    let ws = Workspace::new();
+    let tools = Tools::new();
+    std::fs::create_dir_all(ws.impresspress.join("crates/impresspress-web/pkg")).expect("mkdir");
+
+    let out = tools.cli(&ws, None);
+
+    assert!(out.status.success(), "{}", stderr(&out));
+    let program = ws.impresspress.join("target/release-native/impresspress");
+    assert_eq!(stdout(&out), program.display().to_string());
+    assert_eq!(
+        tools.cargo_calls(),
+        format!(
+            "{}: build --locked --package impresspress --profile release-native \
+             --target-dir target\n",
+            ws.impresspress.display()
+        )
+    );
+    let commit = git(&ws.impresspress, &["rev-parse", "HEAD"]);
+    assert!(
+        stderr(&out).contains(&format!(
+            "impresspress CLI: {}, built from commit {commit}",
+            program.display()
+        )),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn the_cli_needs_the_browser_package_to_be_built() {
+    let ws = Workspace::new();
+    let tools = Tools::new();
+    let out = tools.cli(&ws, None);
+    assert!(!out.status.success());
+    assert_eq!(stdout(&out), "");
+    assert_eq!(tools.cargo_calls(), "");
+    assert!(
+        stderr(&out).contains(&format!(
+            "Run `just build` in {}",
+            ws.impresspress.display()
+        )),
+        "{}",
+        stderr(&out)
+    );
+}
+
+#[test]
+fn a_cli_named_in_the_environment_is_used() {
+    let ws = Workspace::new();
+    let tools = Tools::new();
+    let named = ws.site.join("my-impresspress");
+    write_program(&named, "");
+
+    let out = tools.cli(&ws, Some(&named));
+
+    assert!(out.status.success(), "{}", stderr(&out));
+    assert_eq!(stdout(&out), named.display().to_string());
+    assert_eq!(tools.cargo_calls(), "");
+    let commit = git(&ws.impresspress, &["rev-parse", "HEAD"]);
+    assert!(
+        stderr(&out).contains(&format!("it has to be of commit {commit}")),
+        "{}",
+        stderr(&out)
+    );
+}
+
+/// A mistyped `IMPRESSPRESS_BIN` stops the script; no other program steps in.
+#[test]
+fn a_named_cli_that_is_no_program_is_refused() {
+    let ws = Workspace::new();
+    let tools = Tools::new();
+    std::fs::create_dir_all(ws.impresspress.join("crates/impresspress-web/pkg")).expect("mkdir");
+    for named in [ws.site.join("nothing-here"), ws.site.clone()] {
+        let out = tools.cli(&ws, Some(&named));
+        assert!(!out.status.success());
+        assert_eq!(stdout(&out), "");
+        assert_eq!(tools.cargo_calls(), "");
+        assert!(
+            stderr(&out).contains(&format!("IMPRESSPRESS_BIN names {}", named.display())),
+            "{}",
+            stderr(&out)
+        );
+    }
 }
 
 /// Run `func` from the lib with `status`, a headers file holding
@@ -740,7 +895,6 @@ impl Wrangler {
     /// by id (`created_on` each); `deploy_exit` what `versions deploy`
     /// exits with.
     fn new(before: &str, after: &str, versions: &[(&str, &str)], deploy_exit: i32) -> Self {
-        use std::os::unix::fs::PermissionsExt as _;
         let dir = tempfile::tempdir().expect("stub dir");
         let d = dir.path();
         std::fs::write(d.join("deployments-0.json"), before).expect("write");
@@ -771,20 +925,13 @@ esac
 "#,
             dir = d.display(),
         );
-        let npx = d.join("npx");
-        std::fs::write(&npx, stub).expect("write stub");
-        std::fs::set_permissions(&npx, std::fs::Permissions::from_mode(0o755)).expect("chmod");
+        write_program(&d.join("npx"), &stub);
         Self { dir }
     }
 
     fn rollback(&self) -> Output {
         let mut cmd = Command::new("bash");
-        let path = format!(
-            "{}:{}",
-            self.dir.path().display(),
-            std::env::var("PATH").unwrap_or_default()
-        );
-        cmd.env("PATH", path);
+        cmd.env("PATH", path_with(self.dir.path()));
         run_lib_in(
             cmd,
             r#"rollback_to_previous "$1" "$2""#,

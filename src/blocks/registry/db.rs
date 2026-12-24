@@ -207,8 +207,9 @@ pub async fn latest_version_for(ctx: &dyn Context, package_id: &str) -> Result<O
         .find(|r| !field_bool(&r.data, "yanked")))
 }
 
-/// Browse: list packages matching `query` (case-sensitive `LIKE %q%` on
-/// `name`). Returns `(summaries, total)`. The JOIN with `orgs` and
+/// Browse: list the packages whose `name` contains `query`, letter case
+/// ignored. `query` is plain text of any length: no character in it is a
+/// wildcard. Returns `(summaries, total)`. The JOIN with `orgs` and
 /// `versions` is done client-side — one `db::get(ORGS, org_id)` and one
 /// `latest_version_for` per row.
 pub async fn list_packages(
@@ -221,8 +222,8 @@ pub async fn list_packages(
     if let Some(q) = query.filter(|q| !q.is_empty()) {
         pkg_filters.push(Filter {
             field: "name".into(),
-            operator: FilterOp::Like,
-            value: json!(format!("%{q}%")),
+            operator: FilterOp::ContainsIgnoreCase,
+            value: json!(q),
         });
     }
     let offset = (page - 1).max(0).saturating_mul(i64::from(per_page));

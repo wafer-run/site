@@ -114,7 +114,7 @@ async fn typed_query_helpers_happy_path() {
         registry::db::list_packages(ctx.as_ref(), Some("sqlite"), 1, 20)
             .await
             .expect("list_packages sqlite");
-    assert_eq!(filtered_total, 1, "only one package matches LIKE %sqlite%");
+    assert_eq!(filtered_total, 1, "one name has sqlite in it");
     assert_eq!(filtered.len(), 1);
     assert_eq!(filtered[0].name, "sqlite");
     assert_eq!(filtered[0].latest.as_deref(), Some("0.2.0"));
@@ -164,4 +164,50 @@ async fn typed_query_helpers_happy_path() {
         .await
         .expect("get_version missing version");
     assert!(missing_ver.is_none());
+}
+
+/// The registry with a package of each of `names`.
+async fn registry_with(names: &[&str]) -> std::sync::Arc<common::RegistryCtx> {
+    let ctx = common::boot_registry_against_memory().await;
+    let org = registry::db::find_org_by_name(ctx.as_ref(), "wafer-run")
+        .await
+        .expect("find_org_by_name")
+        .expect("wafer-run org seeded on Init");
+    for name in names {
+        create_pkg(ctx.as_ref(), &org.id, name, "", 1_700_000_000).await;
+    }
+    ctx
+}
+
+/// The names of the packages that a search for `text` finds.
+async fn found(ctx: &common::RegistryCtx, text: &str) -> Vec<String> {
+    let (packages, total) = registry::db::list_packages(ctx, Some(text), 1, 20)
+        .await
+        .unwrap_or_else(|e| panic!("a search for {text:?}: {e:#}"));
+    assert_eq!(total, packages.len() as i64, "the total for {text:?}");
+    packages.into_iter().map(|p| p.name).collect()
+}
+
+/// D1 takes no more than 50 bytes of a `LIKE` pattern, and the database of
+/// the test runtime keeps D1's limits.
+#[tokio::test]
+async fn a_search_can_be_longer_than_50_bytes() {
+    let long = "a-package-with-a-name-that-is-longer-than-most-other-names";
+    assert!(long.len() > 50);
+    let ctx = registry_with(&["sqlite", long]).await;
+
+    assert_eq!(found(&ctx, long).await, [long]);
+    assert!(found(&ctx, &format!("{long}-too")).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_search_ignores_letter_case_and_has_no_wildcards() {
+    // Nobody can publish the last two names; they are here to show that a
+    // `_` and a `%` in the text stand for themselves.
+    let ctx = registry_with(&["wafer-core", "wafer_web", "100%"]).await;
+
+    assert_eq!(found(&ctx, "WAFER-Core").await, ["wafer-core"]);
+    assert_eq!(found(&ctx, "r_w").await, ["wafer_web"]);
+    assert_eq!(found(&ctx, "%").await, ["100%"]);
+    assert!(found(&ctx, "wafer_core").await.is_empty());
 }

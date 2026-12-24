@@ -171,6 +171,7 @@ pub fn register_post_build_for_site(
 fn block_settings_for_site() -> BlockSettings {
     let mut enabled = HashMap::new();
     for name in [
+        "impresspress/contact",
         "impresspress/legalpages",
         "impresspress/llm",
         "impresspress/projects",
@@ -198,8 +199,11 @@ fn block_settings_for_site() -> BlockSettings {
 /// block-settings tables, `build()`, the admin-first boot (which applies
 /// every block's pending migrations, and refuses to start if one fails) and
 /// the HTTP listener. It also refuses to start when `.env` exists but cannot
-/// be loaded. The listen address is `IMPRESSPRESS_LISTEN`'s: this binary
-/// passes no port override (the `impresspress serve --port` flag). The site adds itself through the same two hooks the
+/// be loaded, or when the listen address cannot be opened. That address is
+/// `IMPRESSPRESS_LISTEN`'s: this binary passes no port override (the
+/// `impresspress serve --port` flag). The folder it is started in is its
+/// project folder: `.env` is read there, and a relative path in a setting
+/// starts there. The site adds itself through the same two hooks the
 /// Cloudflare entry passes to `impresspress_cloudflare::run_with_config` —
 /// [`register_blocks_for_site`] and [`register_post_build_for_site`] — and
 /// points the listener at the `wafer-site-main` flow.
@@ -250,19 +254,22 @@ pub fn native_app_hooks() -> anyhow::Result<impresspress_server::AppHooks> {
 /// On Cloudflare a `WAFER_RUN_SHARED__*` key is read from D1's variables
 /// table, which an admin edits and which has no rows before the first deploy
 /// creates it. Request config is how a consumer hands its blocks a Worker
-/// secret instead. With it set and the users table empty, the first auth
-/// `Init` that sees it (the first `/_deploy/prepare`) installs the token's
-/// row — its hash, with a 24-hour expiry — and every later runtime build
-/// (verify, each isolate) finds that row and leaves it as it is, so the 24
-/// hours run from the first install. Its holder then creates the first admin
-/// on the `/b/auth/bootstrap` page with an email and password they type
-/// themselves. Once any account exists the value is ignored, and the secret
-/// can be deleted.
+/// secret instead. Auth's `Init` reads the token while the site has no
+/// administrator, whether or not it has accounts. A token has at least 32
+/// characters: a shorter one stops the deploy of a site without accounts, and
+/// is an error in the log of one that has some. The first `Init` that sees it
+/// (the first `/_deploy/prepare`) installs the token's row — its hash, with a
+/// 24-hour expiry — and every later runtime build (verify, each isolate)
+/// finds that row and leaves it as it is, so the 24 hours run from the first
+/// install. Its holder then creates the first administrator, always a new
+/// account, on the `/b/auth/bootstrap` page with an email and password they
+/// type themselves. The token is good for that form and nothing else.
 ///
-/// Deleting or changing the secret does not revoke an installed row: a
-/// different token installs a row of its own beside it, and the earlier one
-/// stays redeemable (and an admin bearer) until it expires — a gap
-/// impresspress tracks separately. Redeeming is what ends a token.
+/// Once there is an administrator no token works, and the secret can be
+/// deleted: while it is there, each new isolate asks the database whether
+/// there is one. Deleting or changing the secret before that does not take
+/// back an installed token: a different one gets a row of its own beside it,
+/// and the first one redeemed ends the others.
 ///
 /// The token path only: the email + password bootstrap would put the
 /// admin's password in a Worker secret.

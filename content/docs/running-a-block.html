@@ -141,7 +141,7 @@ async fn main() {
 
     // Register the HTTP server (infra + router)
     wafer_core::flows::http_server::register(&amp;mut w, serde_json::json!({
-        "listen": "0.0.0.0:8080",
+        "listen": "127.0.0.1:8080",
         "routes": [{ "path": "/**", "block": "hello" }]
     }));
 
