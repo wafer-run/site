@@ -15,15 +15,14 @@ workspace/
 
 ```bash
 cp .env.example .env       # works as is; see below for a first admin
-mkdir -p data/manual       # IMPRESSPRESS_DB_PATH's directory must exist
 cargo run                  # listens on http://localhost:8090
 ```
 
-`.env.example` documents every variable the binary reads. Each boot applies the database's pending migrations before it serves. Optional:
+`.env.example` documents every variable the binary reads. The server creates the folders of its database and its storage; a relative path starts at the folder you run it in. Each boot applies the database's pending migrations before it serves. Optional:
 
-- A first admin: uncomment `WAFER_RUN_SHARED__AUTH__BOOTSTRAP_ADMIN_EMAIL` and `..._PASSWORD` (both, before the first boot on a fresh database).
+- A first admin: uncomment `WAFER_RUN_SHARED__AUTH__BOOTSTRAP_ADMIN_EMAIL` and `..._PASSWORD` (both). Each boot reads them while the site has no admin, and creates the admin as a new account: choose an address that has no account yet.
 - Publishing: sign in as that admin and set `WAFER_RUN__REGISTRY__ADMIN_EMAIL` on the admin Variables page (`/b/admin/`). The registry's variables are variables-table rows, never read from `.env`; unset, the registry serves and publishing is closed.
-- The `IMPRESSPRESS__AUTH_UI__OAUTH_GITHUB_*` triple, then `WAFER_RUN_SHARED__ENABLE_OAUTH=true`, for GitHub login.
+- The `IMPRESSPRESS__AUTH_UI__OAUTH_GITHUB_*` triple, then `WAFER_RUN_SHARED__ENABLE_OAUTH=true`, for GitHub login. It works at `http://localhost:8090` as it is; anywhere else it needs the site's https address in `WAFER_RUN_SHARED__FRONTEND_URL`.
 
 ## Tests
 
@@ -46,7 +45,7 @@ The toolchain (and the wasm target) come from `rust-toolchain.toml`.
 
 ## Deploy to Cloudflare
 
-The crate also builds as a `wasm32-unknown-unknown` cdylib for Cloudflare Workers via the `target-cloudflare` feature. All deploy steps live in `scripts/deploy-cloudflare.sh`, which runs the `impresspress` CLI — use one built from the impresspress commit `IMPRESSPRESS_REF` pins:
+The crate also builds as a `wasm32-unknown-unknown` cdylib for Cloudflare Workers via the `target-cloudflare` feature. All deploy steps live in `scripts/deploy-cloudflare.sh`. It builds the `impresspress` CLI from `../impresspress` at the commit `IMPRESSPRESS_REF` pins, and runs it; before the first deploy, run `just build` there once. `IMPRESSPRESS_BIN` names another CLI of that commit:
 
 ```bash
 ENV_FILE=.env.prod ./scripts/deploy-cloudflare.sh          # build + deploy + /_health gate
@@ -68,16 +67,16 @@ A rollback (`rollback_to_previous` in deploy-checks.sh) returns to the version a
 
 On Cloudflare every setting is a row of D1's variables table, and only an admin can edit one, so a fresh database needs a first admin before anything else is configured:
 
-1. Before the deploy that creates the database's tables, set a one-time bootstrap token as a Worker secret (the main Worker passes it to the auth block, see `bootstrap_admin_config` in `src/lib.rs`):
+1. Before the first deploy, set a one-time bootstrap token as a Worker secret (the main Worker passes it to the auth block, see `bootstrap_admin_config` in `src/lib.rs`). A token has at least 32 characters; a shorter one stops the deploy of a site that has no account yet:
    ```bash
    token=$(openssl rand -hex 32); echo "$token"   # keep it to redeem
    printf '%s' "$token" | npx wrangler@4 secret put WAFER_RUN_SHARED__AUTH__BOOTSTRAP_ADMIN_TOKEN --name wafer-site
    ```
 2. Deploy. The first `/_deploy/prepare` installs the token's row (its hash, with a 24-hour expiry). Every later runtime build — `/_deploy/verify`, each isolate — finds that row and leaves it as it is, so the 24 hours run from that first install.
-3. Redeem it within those 24 hours: open `https://wafer.run/b/auth/bootstrap`, paste the token, and choose an email you own and a password (the form posts to `/b/auth/api/bootstrap`, which creates the admin and signs you in).
-4. Delete the secret: `npx wrangler@4 secret delete WAFER_RUN_SHARED__AUTH__BOOTSTRAP_ADMIN_TOKEN --name wafer-site`. This stops the token being installed again on a fresh database; it does **not** revoke a token already installed. Until it is redeemed (or its 24 hours run out), the stored token is itself an admin credential — the auth block accepts it as a bearer for admin routes — so treat it as an admin password, redeem it promptly, and never delete the secret instead of redeeming. Changing the secret does not cancel it either: a different token installs a second row and the first stays redeemable — even after an admin exists, which would mint a second admin — until it expires (a gap tracked in impresspress). Redeeming is the one thing that spends a token, so set one token, once.
+3. Redeem it within those 24 hours: open `https://wafer.run/b/auth/bootstrap`, paste the token, and choose a password and an email you own that has no account here yet (the form posts to `/b/auth/api/bootstrap`, which creates the admin and signs you in). After the 24 hours, set a different token.
+4. Delete the secret: `npx wrangler@4 secret delete WAFER_RUN_SHARED__AUTH__BOOTSTRAP_ADMIN_TOKEN --name wafer-site`. A site that has an admin accepts no token, so the secret has done its work, and while it is there each new isolate asks the database whether there is an admin. Redeem first, then delete: deleting or changing the secret does not take back a token that is installed. A different token is installed beside it, and the first one redeemed creates the admin and ends the others. A token is good for this form and nothing else, but whoever enters it becomes the admin, so keep it to yourself until then.
 5. Signed in as that admin, on the Variables page:
-   - `WAFER_RUN_SHARED__FRONTEND_URL` = `https://wafer.run` (it is the access-token issuer, so everyone signs in again);
+   - `WAFER_RUN_SHARED__FRONTEND_URL` ("Site address") = `https://wafer.run`. Links in mails and signing in with GitHub need it, cookies follow it, and access tokens name it as their issuer, so everyone signs in again when it changes;
    - `WAFER_RUN_SHARED__ALLOW_SIGNUP` = `false` (seeded `true`);
    - `WAFER_RUN__REGISTRY__ADMIN_EMAIL` = the publishing account's email (unset, publishing is closed);
    - the branding values (`APP_NAME`, `LOGO_URL`, `LOGO_ICON_URL`, `FAVICON_URL`, `PRIMARY_COLOR`).

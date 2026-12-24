@@ -24,6 +24,7 @@ const SCHEMA_ID: &str = "https://wafer.run/schema/waferflow/v0.1.0/flow.schema.j
 
 /// Docs pages whose `<pre><code>` flow documents must parse and validate.
 const FLOW_DOC_PAGES: &[&str] = &[
+    "content/docs/built-in-blocks.html",
     "content/docs/flow-configuration.html",
     "content/docs/waferflow.html",
     "content/docs/waferflow-spec.html",
@@ -118,8 +119,8 @@ fn published_validator() -> jsonschema::Validator {
     jsonschema::draft202012::new(&schema).expect("the published schema compiles")
 }
 
-/// Every flow example on the WaferFlow docs pages parses and validates in
-/// the runtime and is valid against the published schema.
+/// Every flow example on the pages of [`FLOW_DOC_PAGES`] parses and
+/// validates in the runtime and is valid against the published schema.
 #[test]
 fn docs_flow_examples_parse_and_validate() {
     let validator = published_validator();

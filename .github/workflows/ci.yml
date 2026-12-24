@@ -15,9 +15,9 @@ on:
 # `[patch.crates-io]` rev and rust-toolchain.toml's channel follow
 # IMPRESSPRESS_REF's own, so bump them with it.
 env:
-  WAFER_RUN_REF: 76b890681ad80c80333fb43b820a199db82bc601
+  WAFER_RUN_REF: 1b2d23bd80075593bc0c79aac5f12b76d7cbe021
   IMPRESSPRESS_REPO: impresspress/impresspress
-  IMPRESSPRESS_REF: b03f294203f5cc3ba9b412c58e1d487e48e285d8
+  IMPRESSPRESS_REF: 9d432b8d60eb4d59f795a6df3199a9d6cd83ff17
 
 jobs:
   rust:
@@ -110,7 +110,6 @@ jobs:
       - name: Start wafer-site server
         working-directory: site
         run: |
-          mkdir -p data
           IMPRESSPRESS_DB_PATH=./data/ci.sqlite \
           IMPRESSPRESS_STORAGE_ROOT=./data/storage \
           IMPRESSPRESS_LISTEN=0.0.0.0:8090 \

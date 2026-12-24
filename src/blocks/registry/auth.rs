@@ -15,13 +15,10 @@
 //! `wafer_core::clients::database::get_by_field`.
 
 use impresspress_core::{
-    blocks::auth::{
-        repo::{sessions, users},
-        JWT_SECRET_KEY,
-    },
-    crypto::{expected_issuer, verify_access_token},
+    blocks::auth::repo::{sessions, users},
+    crypto::{expected_issuer, verify_access_token, JwtSecret},
 };
-use wafer_block::Message;
+use wafer_block::{err_internal, Message};
 use wafer_run::{context::Context, OutputStream, ResourceGrant};
 
 use crate::blocks::registry::{config, db, routes::resp, templates};
@@ -59,11 +56,11 @@ pub struct AuthedUser {
 /// 2. An impresspress session token — the `Authorization: Bearer` header or
 ///    the `auth_token` cookie impresspress's login sets — checked by
 ///    [`verify_access_token`], impresspress's one token verifier, under the
-///    deployment's own policy: the secret from the config snapshot and the
-///    issuer [`expected_issuer`] resolves. `impresspress/router` verifies the
-///    same token before dispatching here, but stamps no `auth_method`, which
-///    [`require_admin`] gates on, so the registry runs the check itself; the
-///    reads it makes are covered by [`auth_table_grants`].
+///    deployment's own policy: the secret [`JwtSecret::from_ctx`] reads and
+///    the issuer [`expected_issuer`] resolves. `impresspress/router` verifies
+///    the same token before dispatching here, but stamps no `auth_method`,
+///    which [`require_admin`] gates on, so the registry runs the check
+///    itself; the reads it makes are covered by [`auth_table_grants`].
 ///
 /// The CSRF origin policy that pipeline applies exempts a request carrying
 /// an `Authorization` header and judges one without it by its cookie, so
@@ -73,7 +70,9 @@ pub struct AuthedUser {
 /// Returns an `OutputStream` error response on any failure path so callers
 /// can early-return without additional shaping. A check that could not be
 /// completed (a failed read of the token's session row or of the account's
-/// `auth_version`) answers with its error rather than as signed out.
+/// `auth_version`) answers with its error rather than as signed out. Without
+/// a usable token secret no session token can be checked: the log says what
+/// is wrong with it, and the answer is a 500 that does not.
 pub async fn require_user(ctx: &dyn Context, msg: &Message) -> Result<AuthedUser, OutputStream> {
     // 1. Try bearer PAT against registry_tokens. This path handles PATs the
     //    registry itself issued via CLI-login exchange. The PAT inherits the
@@ -97,7 +96,8 @@ pub async fn require_user(ctx: &dyn Context, msg: &Message) -> Result<AuthedUser
     let Some(token) = find_jwt_token(msg) else {
         return Err(unauthorized_response());
     };
-    let secret = ctx.config_get(JWT_SECRET_KEY).unwrap_or("").to_string();
+    let secret =
+        JwtSecret::from_ctx(ctx).map_err(|e| err_internal("Reading the token secret failed", e))?;
     let issuer = expected_issuer(ctx).await.map_err(OutputStream::error)?;
     let claims = verify_access_token(ctx, &token, &secret, &issuer)
         .await

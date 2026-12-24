@@ -13,15 +13,17 @@
 #        CLOUDFLARE_API_TOKEN
 #        IMPRESSPRESS_CLOUDFLARE_D1_DATABASE_ID
 #        IMPRESSPRESS_DEPLOY_TOKEN (see below)
-#   6. impresspress binary on PATH, OR env $IMPRESSPRESS_BIN points at it,
-#      OR a sibling clone of impresspress/impresspress exists at ../impresspress.
-#      Use the CLI from the impresspress commit this site pins
-#      (IMPRESSPRESS_REF in .github/workflows/ci.yml): a CLI and a Worker from
-#      different releases refuse each other.
-#   7. ../wafer-run and ../impresspress checked out, clean, at WAFER_RUN_REF
+#   6. ../wafer-run and ../impresspress checked out, clean, at WAFER_RUN_REF
 #      and IMPRESSPRESS_REF (.github/workflows/ci.yml). `build` and `deploy`
 #      refuse to run otherwise (check_sibling_pins, scripts/lib/
 #      deploy-checks.sh).
+#   7. `just build` run once in ../impresspress: it makes the browser package,
+#      of which the impresspress CLI holds a copy. `build` and `deploy` build
+#      the CLI there from the pinned commit, which takes some minutes once for
+#      each commit (impresspress_cli, scripts/lib/deploy-checks.sh). To run
+#      another one, export its path as IMPRESSPRESS_BIN; it has to be of that
+#      commit, because a CLI and a Worker from different releases refuse each
+#      other.
 #
 # Usage:
 #   ./scripts/deploy-cloudflare.sh                    # build + deploy
@@ -99,23 +101,11 @@ for var in "${need[@]}"; do
   fi
 done
 
-# ── Locate impresspress binary ───────────────────────────────────────────
-if [[ -n "${IMPRESSPRESS_BIN:-}" && -x "$IMPRESSPRESS_BIN" ]]; then
-  :  # honored as-is
-elif command -v impresspress >/dev/null 2>&1; then
-  IMPRESSPRESS_BIN=$(command -v impresspress)
-elif [[ -x ../impresspress/target/release/impresspress ]]; then
-  IMPRESSPRESS_BIN=$(readlink -f ../impresspress/target/release/impresspress)
-elif [[ -d ../impresspress ]]; then
-  echo "building impresspress from ../impresspress (one-time, ~1 min)…"
-  (cd ../impresspress && cargo build -p impresspress --release --quiet)
-  IMPRESSPRESS_BIN=$(readlink -f ../impresspress/target/release/impresspress)
-else
-  echo "error: impresspress binary not found. Set \$IMPRESSPRESS_BIN, install via" >&2
-  echo "       cargo install (from ../impresspress), or place a sibling clone." >&2
-  exit 1
+# ── The impresspress CLI ─────────────────────────────────────────────
+# After the pins: it is built from ../impresspress as it is checked out.
+if [[ "$cmd" == "build" || "$cmd" == "deploy" ]]; then
+  IMPRESSPRESS_BIN=$(impresspress_cli "$SITE_ROOT")
 fi
-echo "using impresspress: $IMPRESSPRESS_BIN"
 
 WRANGLER_TOML="$SITE_ROOT/target/impresspress-cloudflare/wrangler.toml"
 

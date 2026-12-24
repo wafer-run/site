@@ -19,7 +19,8 @@ pub async fn index(ctx: &dyn Context, msg: &Message) -> OutputStream {
 /// GET /registry/search — JSON envelope `{ packages, total, query, page, page_size }`.
 ///
 /// Query params:
-/// - `q` — optional substring filter over package `name` (case-sensitive LIKE).
+/// - `q` — optional text that a package's `name` contains, letter case
+///   ignored.
 /// - `page` — 1-based, defaults to 1.
 ///
 /// Page size is currently fixed at 20 rows; can be surfaced as a param

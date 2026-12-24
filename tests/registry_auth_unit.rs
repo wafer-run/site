@@ -10,6 +10,8 @@
 //! 4. `require_user`: an impresspress session token is checked by
 //!    impresspress's verifier — a signed-in session resolves, and the same
 //!    token after logout (its session row deleted) does not.
+//! 5. `require_user`: without a usable token secret a session token is a
+//!    500, not a 401. The log names the setting, the answer does not.
 //!
 //! The tests talk to the registry block's harness directly — no HTTP.
 
@@ -17,6 +19,7 @@ mod common;
 
 use std::collections::HashMap;
 
+use impresspress_core::{blocks::auth::JWT_SECRET_KEY, test_support::CapturedEvents};
 use sha2::{Digest, Sha256};
 use wafer_core::clients::database as db;
 use wafer_run::{Message, OutputStream};
@@ -214,4 +217,43 @@ async fn session_token_resolves_until_logout() {
         panic!("a logged-out session must not resolve");
     };
     assert_eq!(status_of(out).await, 401);
+}
+
+#[tokio::test]
+async fn a_missing_token_secret_is_reported() {
+    let mut ctx = (*common::boot_registry_against_memory().await).clone();
+    let email = "someone@example.com";
+    let password = "correct horse battery staple";
+    ctx.seed_account(
+        email,
+        password,
+        impresspress_core::blocks::auth::repo::users::InitialRole::User,
+    )
+    .await;
+    let session = ctx.sign_in(email, password).await;
+    let mut msg = Message::new("retrieve");
+    msg.set_meta(
+        "http.header.cookie",
+        format!("auth_token={}", session.cookie),
+    );
+
+    ctx.unset_config(JWT_SECRET_KEY);
+    let log = CapturedEvents::install();
+    let Err(out) = require_user(&ctx, &msg).await else {
+        panic!("no session token can be checked without the token secret");
+    };
+
+    // Not a 401: nobody can tell whether the visitor is signed in.
+    let answer = wafer_block::http_codec::collect_http_response(out).await;
+    let body = String::from_utf8(answer.body).expect("a JSON body");
+    assert_eq!(answer.status, 500, "{body}");
+    assert!(!body.contains(JWT_SECRET_KEY), "{body}");
+    let logged = log.events();
+    assert!(
+        logged
+            .iter()
+            .any(|event| event.level == tracing::Level::ERROR
+                && event.fields.values().any(|v| v.contains(JWT_SECRET_KEY))),
+        "the log names the setting: {logged:?}"
+    );
 }

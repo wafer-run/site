@@ -4,30 +4,34 @@ ACTIVE: http-bridge
 -->
 
 <h2>HTTP Bridge</h2>
-<p>The <code>wafer-run/http-listener</code> block converts incoming HTTP requests into wafer messages and dispatches them to flows or blocks. It is built on <a href="https://docs.rs/axum">axum</a> and lives in the <code>wafer-core</code> crate (enable the <code>http</code> feature). The runtime spawns the HTTP server automatically on <code>start()</code>.</p>
+<p>The <code>wafer-run/http-listener</code> block converts incoming HTTP requests into wafer messages and dispatches them to flows or blocks. It is built on <a href="https://docs.rs/axum">axum</a> and lives in the <code>wafer-block-http-listener</code> crate. The runtime starts the HTTP server on <code>start()</code>, which returns an error when the port cannot be opened.</p>
 
 <h3>Setup</h3>
 <p>The easiest way to get an HTTP server with security headers, CORS, rate limiting, monitoring, and routing is <code>wafer-run/http-server</code>:</p>
 <pre><code>[dependencies]
-wafer-core = { version = "0.1", features = ["http"] }</code></pre>
-<pre><code>let mut w = Wafer::new();
-wafer_core::flows::http_server::register(&amp;mut w, serde_json::json!({
-    "listen": "0.0.0.0:8080",
-    "routes": [{ "path": "/**", "block": "my-handler" }]
+wafer-run = { version = "0.1", features = ["full"] }
+wafer-flow-http-server = "0.1"</code></pre>
+<pre><code>let mut w = Wafer::new(Arc::new(StaticConfigSource::default()))?;
+w.register_block("my-app/handler", Arc::new(Handler))?; // a type of yours that implements Block
+w.add_flow_json(wafer_flow_http_server::FLOW_JSON)?;
+w.add_block_config(wafer_flow_http_server::FLOW_ID, serde_json::json!({
+    "listen": "127.0.0.1:8080",
+    "routes": [{ "path": "/**", "block": "my-app/handler" }]
 }));
 
-let w = w.start().await.unwrap();
-tokio::signal::ctrl_c().await.unwrap();
+let w = w.start().await?;
+tokio::signal::ctrl_c().await?;
 w.shutdown().await;</code></pre>
+<p><code>listen</code> has no default. <code>127.0.0.1</code> answers this machine only, <code>0.0.0.0</code> answers the whole network.</p>
 <p>For advanced use, configure <code>wafer-run/http-listener</code> directly with a custom flow or single block target:</p>
 <pre><code>w.add_block_config("wafer-run/http-listener", serde_json::json!({
     "flow": "my-flow",
-    "listen": "0.0.0.0:8080",
+    "listen": "127.0.0.1:8080",
 }));
 // or dispatch to a single block:
 w.add_block_config("wafer-run/http-listener", serde_json::json!({
     "block": "wafer-run/web",
-    "listen": "0.0.0.0:8080",
+    "listen": "127.0.0.1:8080",
 }));</code></pre>
 
 <h3>Method to Action Mapping</h3>
@@ -44,48 +48,63 @@ w.add_block_config("wafer-run/http-listener", serde_json::json!({
 <p>The bridge populates these meta fields on each message:</p>
 <ul>
     <li><code>http.method</code> — the HTTP method (GET, POST, etc.)</li>
-    <li><code>http.path</code> — the request path</li>
+    <li><code>http.path</code> — the request path, in <a href="#request-paths">one spelling</a></li>
+    <li><code>http.raw_path</code> — the request path as the client sent it</li>
     <li><code>http.raw_query</code> — the raw query string</li>
-    <li><code>http.remote_addr</code> — client IP (from <code>X-Forwarded-For</code> or socket)</li>
+    <li><code>http.remote_addr</code> — client IP: the address of the connection, or the one <code>X-Forwarded-For</code> names when the connection comes from one of the listener's <code>trusted_proxies</code></li>
     <li><code>http.content_type</code> — request content type</li>
     <li><code>http.host</code> — the Host header</li>
-    <li><code>http.header.*</code> — all request headers (e.g. <code>http.header.authorization</code>)</li>
+    <li><code>http.header.*</code> — all request headers, with their names in lower case (e.g. <code>http.header.authorization</code>)</li>
     <li><code>http.query.*</code> — query parameters (e.g. <code>http.query.page</code>)</li>
 </ul>
 <p>The bridge also sets normalized meta keys used by blocks:</p>
 <ul>
-    <li><code>req.action</code> — semantic action (retrieve, create, update, delete)</li>
-    <li><code>req.resource</code> — the request path</li>
-    <li><code>req.param.*</code> — path parameters from <code>{var}</code> captures</li>
+    <li><code>req.action</code> — semantic action (retrieve, create, update, delete, execute)</li>
+    <li><code>req.resource</code> — the request path (the same as <code>http.path</code>)</li>
+    <li><code>req.param.*</code> — path parameters from <code>{var}</code> captures, set by <code>wafer-run/router</code></li>
     <li><code>req.query.*</code> — query parameters (mirrors <code>http.query.*</code>)</li>
     <li><code>req.client.ip</code> — client IP address</li>
     <li><code>req.content_type</code> — request content type</li>
 </ul>
 
+<h3 id="request-paths">Request Paths</h3>
+<p>The same path can be written in several ways: <code>/caf%c3%a9</code> and <code>/caf%C3%A9</code> are one address. <code>http.path</code> and <code>req.resource</code> hold one spelling of it, so a block can compare them as text:</p>
+<ul>
+    <li>a letter, a digit and <code>-._~!$&amp;'()+,;=:@</code> are written as they are; every other character is percent-encoded, with capital hex digits (<code>*</code> is <code>%2A</code>)</li>
+    <li>empty segments are merged, and <code>.</code> and <code>..</code> are resolved</li>
+    <li>a trailing slash is kept</li>
+</ul>
+<p>A request for <code>//docs/%40me/caf%c3%a9/</code> arrives as <code>/docs/@me/caf%C3%A9/</code>. The patterns of <code>wafer-run/router</code> may be written in any spelling. A block that needs the path as it was sent, for example to check a signature over it or to read a URL inside it, reads <code>http.raw_path</code>.</p>
+
 <h3>Response Helpers</h3>
+<p>The <code>wafer-block</code> crate has these for the end of a handler:</p>
 <pre><code>// Raw response with content type
-respond(msg, data_bytes, "text/plain")
+ResponseBuilder::new().body(data_bytes, "text/plain")
 
 // JSON response
-json_respond(msg, &amp;json!({"status": "ok"}))
+ok_json(&amp;json!({"status": "ok"}))
 
 // Error helpers (transport layer maps error codes to HTTP status)
-err_bad_request(msg, "Invalid input")
-err_not_found(msg, "User not found")
-err_unauthorized(msg, "Token expired")
-err_internal(msg, "Something went wrong")</code></pre>
+err_bad_request("Invalid input")
+err_not_found("User not found")
+err_unauthorized("Token expired")
+
+// Logs the error, and answers a general message
+err_internal("Could not load the user", error)</code></pre>
 
 <h3>ResponseBuilder</h3>
 <p>For fine-grained control over the response (custom headers, cookies, explicit status):</p>
-<pre><code>new_response(msg)
+<pre><code>ResponseBuilder::new()
     .set_header("X-Custom", "value")
     .set_cookie("session=abc123; HttpOnly; Secure")
     .json(&amp;json!({"ok": true}))</code></pre>
 <p>Or with a raw body:</p>
-<pre><code>new_response(msg)
+<pre><code>ResponseBuilder::new()
     .set_header("X-Custom", "value")
     .body(data_bytes, "application/octet-stream")</code></pre>
 <p>Use <code>.status(code)</code> to set an explicit HTTP status (e.g. for redirects):</p>
-<pre><code>new_response(msg).status(301)
+<pre><code>ResponseBuilder::new()
+    .status(301)
     .set_header("Location", "/new-path")
     .body(b"Redirecting".to_vec(), "text/plain")</code></pre>
+<p>A status is one from <code>200</code> to <code>599</code>; any other is answered with a <code>500</code>. A response with <code>204</code>, <code>205</code> or <code>304</code> is sent without a body.</p>
