@@ -1,180 +1,24 @@
 <!--
-TITLE: CLI — wafer.run docs
+TITLE: CLI | wafer.run docs
 ACTIVE: cli
-EXTRA_STYLES: lang_tabs.css
-EXTRA_STYLES_MOBILE: lang_tabs_mobile.css
-AFTER_BODY_OPEN: svg_icons.html
-BEFORE_BODY_CLOSE: switch_tab_script.html
 -->
+<h1>CLI</h1>
+<p>Install <code>wafer</code> as shown in the <a href="/docs">quick start</a>. Run <code>wafer help &lt;command&gt;</code> for every option.</p>
 
-<h2>CLI</h2>
-<p>The <code>wafer</code> CLI is a native Rust binary that scaffolds block projects, builds them to WebAssembly, runs test fixtures, and packages them for deployment. Install it with cargo:</p>
-<pre><code>cargo install wafer-cli</code></pre>
+<h2>Blocks</h2>
+<table>
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><code>wafer new org/block</code></td><td>Create a block project in <code>./block</code></td></tr>
+    <tr><td><code>wafer build</code></td><td>Compile and validate the block, and write <code>target/block.wasm</code></td></tr>
+    <tr><td><code>wafer test [path]</code></td><td>Run <code>tests/*.json</code>, or one file, against the compiled block</td></tr>
+    <tr><td><code>wafer package</code></td><td>Put the block in a <code>.wafer</code> archive under <code>target/wafer/</code></td></tr>
+</table>
 
-<h2>wafer new</h2>
-<p>Scaffold a new block project. The block name must be in <code>{org}/{block}</code> format.</p>
-<pre><code>wafer new &lt;name&gt; --lang &lt;rust|go|ts&gt;</code></pre>
+<h2>Applications</h2>
+<table>
+    <tr><th>Command</th><th>What it does</th></tr>
+    <tr><td><code>wafer dev</code></td><td>Run a host application and restart it when its source changes</td></tr>
+</table>
 
-<h3>Examples</h3>
-
-<div class="lang-tabs">
-    <div class="tab-bar">
-        <button class="tab active" onclick="switchTab('rust')">
-            <svg viewBox="0 0 24 24"><use href="#icon-rust"/></svg>
-            Rust
-        </button>
-        <button class="tab" onclick="switchTab('go')">
-            <svg viewBox="0 0 24 24" fill="#00ADD8"><use href="#icon-go"/></svg>
-            Go
-        </button>
-        <button class="tab" onclick="switchTab('ts')">
-            <svg viewBox="0 0 24 24" fill="#3178C6"><use href="#icon-ts"/></svg>
-            TypeScript
-        </button>
-    </div>
-    <div class="tab-panel" data-lang="rust">
-<pre><code>wafer new myorg/hello --lang rust</code></pre>
-<p>Creates:</p>
-<pre><code>myorg-hello/
-  manifest.json        # block metadata
-  Cargo.toml           # [lib] crate-type = ["cdylib"]
-  src/lib.rs           # starter block with #[wafer_block]
-  tests/
-    handle_basic.json  # test fixture</code></pre>
-    </div>
-    <div class="tab-panel" data-lang="go" style="display:none">
-<pre><code>wafer new myorg/hello --lang go</code></pre>
-<p>Creates:</p>
-<pre><code>myorg-hello/
-  manifest.json        # block metadata
-  go.mod               # module with wafer-sdk-go
-  main.go              # starter block with wafer.Export()
-  tests/
-    handle_basic.json  # test fixture</code></pre>
-    </div>
-    <div class="tab-panel" data-lang="ts" style="display:none">
-<pre><code>wafer new myorg/hello --lang ts</code></pre>
-<p>Creates:</p>
-<pre><code>myorg-hello/
-  manifest.json        # block metadata
-  package.json         # @wafer-run/sdk dependency
-  src/index.ts         # starter block with block()
-  tests/
-    handle_basic.json  # test fixture</code></pre>
-    </div>
-</div>
-
-<h3>manifest.json</h3>
-<p>Every block project has a <code>manifest.json</code> at its root. This is the single source of truth for block metadata:</p>
-<pre><code>{
-  "name": "myorg/hello",
-  "version": "0.1.0",
-  "interface": "handler@v1",
-  "summary": "Returns a hello world response",
-  "runtime": "wasm",
-  "instance_mode": "singleton",
-  "requires": []
-}</code></pre>
-<ul>
-    <li><code>name</code> — two-segment <code>{org}/{block}</code> identifier (e.g. <code>wafer-run/sqlite</code>)</li>
-    <li><code>version</code> — semver string</li>
-    <li><code>interface</code> — the interface this block implements (e.g. <code>handler@v1</code>)</li>
-    <li><code>runtime</code> — always <code>"wasm"</code> for CLI-built blocks</li>
-    <li><code>instance_mode</code> — <code>singleton</code>, <code>per-flow</code>, <code>per-node</code>, or <code>per-execution</code></li>
-    <li><code>requires</code> — list of block names this block may call via <code>call_block()</code></li>
-</ul>
-
-<h2>wafer build</h2>
-<p>Build the block in the current directory to WebAssembly. Validates the output against the manifest before finishing.</p>
-<pre><code>wafer build</code></pre>
-<p>The compiler is chosen automatically based on the project layout:</p>
-<ul>
-    <li><strong>Rust</strong> — runs <code>cargo build --target wasm32-wasip1 --release</code>, copies output to <code>target/block.wasm</code></li>
-    <li><strong>Go</strong> — runs <code>tinygo build -target wasi -o target/block.wasm .</code></li>
-    <li><strong>TypeScript</strong> — runs the <code>@wafer-run/sdk</code> build tool (WASM compilation coming soon; SDK types are available now)</li>
-</ul>
-<p>On success the built artifact is written to <code>target/block.wasm</code> in the project root.</p>
-
-<h3>Example output</h3>
-<pre><code>$ wafer build
-   Compiling myorg-hello v0.1.0
-    Building wasm32-wasip1 [release]
-   Validating target/block.wasm
-      Exports malloc, info, handle, lifecycle ... ok
-       Manifest name=myorg/hello version=0.1.0 ... ok
-      Built target/block.wasm (47 kB)</code></pre>
-
-<h2>wafer test</h2>
-<p>Run test fixtures against the compiled block. Each fixture is a JSON file in the <code>tests/</code> directory.</p>
-<pre><code>wafer test [path]</code></pre>
-<p>If <code>path</code> is omitted, all <code>tests/*.json</code> files are run. Pass a specific path to run a single fixture:</p>
-<pre><code>wafer test tests/handle_basic.json</code></pre>
-
-<h3>Fixture format</h3>
-<pre><code>{
-  "description": "basic hello response",
-  "input": {
-    "kind": "GET:/",
-    "data": null,
-    "meta": {}
-  },
-  "expected": {
-    "action": "Respond",
-    "status": 200,
-    "body": { "hello": "world" }
-  }
-}</code></pre>
-
-<h3>Example output</h3>
-<pre><code>$ wafer test
-  Running tests/handle_basic.json
-  Running tests/handle_missing.json
-  2 passed, 0 failed</code></pre>
-
-<h2>wafer package</h2>
-<p>Build the block and produce a <code>dist/</code> directory ready for deployment or publishing to the registry.</p>
-<pre><code>wafer package</code></pre>
-<p>Output in <code>dist/</code>:</p>
-<ul>
-    <li><code>block.wasm</code> — compiled WebAssembly artifact</li>
-    <li><code>manifest.json</code> — block metadata (copied from project root)</li>
-</ul>
-<p>The <code>dist/</code> directory can be uploaded as a GitHub release or placed in a Impresspress <code>blocks/</code> directory.</p>
-
-<h3>Example output</h3>
-<pre><code>$ wafer package
-   Building target/block.wasm ... ok
-  Packaging dist/block.wasm
-  Packaging dist/manifest.json
-    Packaged dist/ (47 kB total)</code></pre>
-
-<h3>Registry integration</h3>
-<p>Packaged <code>dist/</code> directories published as GitHub releases are automatically discoverable by the <a href="/docs/registry">package registry</a>. The registry detects the <code>block.wasm</code> and <code>manifest.json</code> assets and exposes them for install.</p>
-
-<h2 id="dev">wafer dev</h2>
-
-<p>Watches a wafer-run app's source files and restarts the running process on every save. Prints a wafer-aware boot summary on each successful start (block count, flow count, listening address). Use this as your local inner loop instead of manually <code>cargo run</code>-ing after every edit.</p>
-
-<pre><code>wafer dev [--bin NAME] [--release] [--watch PATTERN]... [-- &lt;cargo args&gt;]</code></pre>
-
-<dl>
-  <dt><code>--bin &lt;NAME&gt;</code></dt>
-  <dd>Cargo bin target to run. Auto-detected from <code>Cargo.toml</code> if there's exactly one bin.</dd>
-
-  <dt><code>--release</code></dt>
-  <dd>Pass <code>--release</code> to cargo. Default is dev profile (faster rebuilds).</dd>
-
-  <dt><code>--watch &lt;PATTERN&gt;</code></dt>
-  <dd>Add an extra path or glob to watch. Repeatable. Default watch list: <code>src/**/*.rs</code>, <code>Cargo.toml</code>, <code>wafer.lock</code>.</dd>
-
-  <dt><code>--no-default-watch</code></dt>
-  <dd>Disable the default watch list (use only <code>--watch</code> patterns).</dd>
-
-  <dt><code>--debounce &lt;MS&gt;</code></dt>
-  <dd>File-change debounce window in milliseconds. Default 200.</dd>
-
-  <dt><code>--kill-timeout &lt;SEC&gt;</code></dt>
-  <dd>SIGTERM &rarr; SIGKILL grace period. Default 3.</dd>
-</dl>
-
-<p>The boot summary requires the runtime's structured <code>wafer.runtime</code> tracing events (added in Spec 3B). Apps using older runtime versions still work — <code>wafer dev</code> falls back to omitting per-spawn counts.</p>
+<h2>Registry</h2>
+<p>The CLI also has commands to publish and install packages, such as <code>publish</code>, <code>search</code> and <code>install</code>. The public registry is not open yet: it has no packages, and publishing is closed.</p>

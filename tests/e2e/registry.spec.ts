@@ -3,7 +3,7 @@
 // Scope (Task 15): exercises the *public*, unauthenticated surface against an
 // empty DB plus a best-effort admin publish flow gated on `TEST_ADMIN_TOKEN`.
 // Rust integration tests in `tests/registry_*.rs` cover the authenticated
-// code paths end-to-end; this file only asserts the HTML + JSON wire shape
+// code paths end-to-end; this file only asserts the JSON wire shape
 // that a real browser/CLI sees.
 
 import { test, expect } from '@playwright/test';
@@ -11,18 +11,6 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 test.describe('Registry — public', () => {
-  test('public_browse_empty', async ({ page }) => {
-    const resp = await page.goto('/registry');
-    expect(resp?.status()).toBe(200);
-    await expect(page.locator('.registry-empty h2')).toHaveText(/No packages published yet/);
-  });
-
-  test('public_package_detail_404', async ({ page }) => {
-    const resp = await page.goto('/registry/acme/widget');
-    expect(resp?.status()).toBe(404);
-    await expect(page.locator('h1')).toHaveText('404');
-  });
-
   test('public_search_empty_json', async ({ request }) => {
     const resp = await request.get('/registry/search');
     expect(resp.status()).toBe(200);
@@ -61,10 +49,7 @@ test.describe('Registry — publish via direct POST', () => {
     'widget-0.1.0.wafer',
   );
 
-  test('admin_publish_via_post_then_browse_appears', async ({
-    page,
-    request,
-  }) => {
+  test('admin_publish_via_post_then_search_finds_it', async ({ request }) => {
     test.skip(
       !token,
       'TEST_ADMIN_TOKEN not set — skipping admin publish round-trip.',
@@ -87,7 +72,7 @@ test.describe('Registry — publish via direct POST', () => {
     });
     expect(resp.status()).toBe(200);
 
-    await page.goto('/registry');
-    await expect(page.locator('.packages li')).toContainText('acme/widget');
+    const found = await (await request.get('/registry/search?q=widget')).json();
+    expect(found.total).toBe(1);
   });
 });

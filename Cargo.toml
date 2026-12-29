@@ -3,7 +3,7 @@ name = "wafer-site"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
-description = "WAFER website, documentation, playground, and block registry"
+description = "WAFER website, documentation, and block registry API"
 # Resolver v2 disables dev-dep feature unification on lib-only builds, so
 # wasm32 `cargo check --lib --features target-cloudflare` doesn't pull
 # native-only crates (axum, wafer-block-http-listener) into the resolver.

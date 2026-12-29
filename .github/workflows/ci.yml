@@ -70,6 +70,15 @@ jobs:
       - name: cargo test
         working-directory: site
         run: cargo test --locked
+      # The block the landing page and the quick start show: its source
+      # builds, and passes its tests, with the pinned CLI and SDK.
+      - name: Example block
+        working-directory: site/examples/slugify
+        run: |
+          rustup target add wasm32-wasip1
+          cargo build --locked --manifest-path ../../../wafer-run/Cargo.toml -p wafer-cli
+          ../../../wafer-run/target/debug/wafer build
+          ../../../wafer-run/target/debug/wafer test
 
   playwright:
     runs-on: ubuntu-latest
@@ -126,9 +135,9 @@ jobs:
           echo "site failed to start; log:"
           cat /tmp/site.log
           exit 1
-      - name: playwright test (registry suite)
+      - name: playwright test (site and registry suites)
         working-directory: site
-        run: npx playwright test tests/e2e/registry.spec.ts
+        run: npx playwright test tests/e2e/site.spec.ts tests/e2e/registry.spec.ts
       - name: Stop wafer-site server
         if: always()
         run: kill $(cat /tmp/site.pid) 2>/dev/null || true

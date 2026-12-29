@@ -21,7 +21,7 @@ wrangler_overrides_path = "wrangler.overrides.toml"
 # version (through its preview URL) before promoting it: a non-200 on any of
 # them stops the deploy with the live version untouched. They cover the
 # content block's R2 release assets (`/`, `/docs/`), the registry over the
-# migrated database (`/registry`, `/registry/search`) and the two health
+# migrated database (`/registry/search`) and the two health
 # routes:
 #   - `/health`, impresspress's runtime report: 503 whenever a block of the
 #     isolate that answers does not serve (its `Init` is retrying or failed),
@@ -39,7 +39,7 @@ wrangler_overrides_path = "wrangler.overrides.toml"
 # deploy too. Nothing is promoted and migrations already applied stay
 # recorded: run the deploy again. (After promotion, the deploy script's own
 # `/_health` gate asks once more after a 503's `Retry-After`.)
-deploy_smoke_paths = ["/health", "/_health", "/", "/docs/", "/registry", "/registry/search"]
+deploy_smoke_paths = ["/health", "/_health", "/", "/docs/", "/registry/search"]
 # `d1_calls_per_invocation` is left at the CLI's default (1000): a fresh
 # database's `/_deploy/prepare` (admin, auth and registry migrations plus the
 # seeds; impresspress measures 220 calls with every block it ships) runs in one

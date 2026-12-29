@@ -1,7 +1,7 @@
 //! Smoke-test for the Playwright e2e tarball fixture.
 //!
 //! Ensures tests/e2e/_fixtures/widget-0.1.0.wafer still passes the registry
-//! tarball validator — so that the `admin_publish_via_post_then_browse_appears`
+//! tarball validator — so that the `admin_publish_via_post_then_search_finds_it`
 //! Playwright test (when gated-on by TEST_ADMIN_TOKEN) has a valid payload.
 
 #[test]
