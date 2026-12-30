@@ -72,6 +72,38 @@ test('a block can be dragged onto the chain and off it', async ({ page }) => {
   await expect(page.locator('#chain-caption')).toContainText('slugify and link ran');
 });
 
+test('a nudge, or editing the text, leaves the chain as it is', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/');
+  const values = page.locator('#chain .value');
+  const before = await values.allTextContents();
+  const unchanged = async () => {
+    await expect(page.locator('#chain .loose')).toHaveCount(2); // qr-code and its result
+    await expect(values).toHaveText(before);
+  };
+  const press = async (from: { x: number; y: number }, to: { x: number; y: number }) => {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await page.mouse.up();
+  };
+
+  const link = (await page.getByRole('button', { name: 'link' }).boundingBox())!;
+  await press({ x: link.x + 10, y: link.y + 10 }, { x: link.x + 22, y: link.y + 10 });
+  await unchanged();
+
+  // Selecting the text past the end of its field, then clicking around it.
+  const input = page.getByLabel('Input text');
+  const field = (await input.boundingBox())!;
+  const middle = field.y + field.height / 2;
+  await press({ x: field.x + 5, y: middle }, { x: field.x + field.width + 5, y: middle });
+  await unchanged();
+  await page.mouse.click(field.x - 6, middle);
+  await expect(input).toBeFocused();
+  await page.getByText('Input text').click();
+  await unchanged();
+});
+
 test('a block that cannot be loaded says so, and works on the next try', async ({ page }) => {
   await page.route('**/link/block.wasm', (route) => route.abort());
   await page.goto('/');
@@ -126,6 +158,7 @@ test('every internal link and asset resolves', async ({ page, request }) => {
 for (const [from, to] of [
   ['/playground', '/'],
   ['/registry', '/docs/cli'],
+  ['/registry/', '/docs/cli'],
   ['/docs/quick-start', '/docs'],
   ['/docs/api-sdk/', '/docs/creating-a-block'],
 ]) {

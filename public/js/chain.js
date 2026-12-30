@@ -145,12 +145,16 @@ function settle(count) {
 const SEAT = 26; // px from its place at which a dragged block connects
 const UNSEAT = 44; // and at which it comes off again
 
+// Pressing here is about the text, never about the block around it.
+const field = input.closest('.port');
+
 function draggable(block, i) {
-    let drag, dragged = false;
+    let drag, dragged = false, inField = false;
 
     block.addEventListener('pointerdown', (event) => {
         dragged = false;
-        if (event.target === input) return;
+        inField = field.contains(event.target);
+        if (inField) return;
         // Where the chain runs downward, a swipe scrolls the page.
         if (event.button || getComputedStyle(block).touchAction !== 'none') return;
         drag = { x: event.clientX, y: event.clientY };
@@ -164,14 +168,17 @@ function draggable(block, i) {
             if (Math.hypot(dx, dy) < 6) return;
             dragged = true;
             const [x, y = 0] = i < joined ? [0, 0] : getComputedStyle(block).translate.split(' ').map(parseFloat);
-            Object.assign(drag, { first: Math.min(i, joined), seated: i < joined, homeX: x || 0, homeY: y });
+            // The blocks that move are `first` up to `count`: this one and what
+            // hangs on it, or every loose one.
+            const seated = i < joined;
+            Object.assign(drag, { first: Math.min(i, joined), count: seated ? joined : names.length, seated, homeX: x || 0, homeY: y });
             chain.classList.add('dragging');
         }
         let x = drag.homeX + dx, y = drag.homeY + dy;
         const away = Math.hypot(x, y);
         if (!drag.seated && away < SEAT) {
             drag.seated = true;
-            joined = names.length;
+            joined = drag.count;
             replay(chain, 'thud');
             run({ fresh: drag.first });
         } else if (drag.seated && away > UNSEAT) {
@@ -180,7 +187,7 @@ function draggable(block, i) {
             run();
         }
         if (drag.seated) x = y = 0;
-        for (const piece of pieces.slice(drag.first).flat()) {
+        for (const piece of pieces.slice(drag.first, drag.count).flat()) {
             piece.classList.toggle('loose', !drag.seated);
             piece.style.setProperty('--px', `${x}px`);
             piece.style.setProperty('--py', `${y}px`);
@@ -190,7 +197,7 @@ function draggable(block, i) {
     const drop = () => {
         if (drag && dragged) {
             chain.classList.remove('dragging');
-            settle(drag.seated ? names.length : drag.first);
+            settle(drag.seated ? drag.count : drag.first);
         }
         drag = undefined;
     };
@@ -198,7 +205,9 @@ function draggable(block, i) {
     block.addEventListener('pointercancel', drop);
 
     block.addEventListener('click', async (event) => {
-        if (event.target === input) return;
+        // A selection that ends outside the field still clicks the block.
+        // `detail` is 0 for a key press, which has no pointer before it.
+        if (field.contains(event.target) || (inField && event.detail)) return;
         if (dragged) { dragged = false; return; }
         if (i < joined) {
             settle(i);
@@ -223,6 +232,7 @@ function fit() {
 }
 
 blocks.forEach(draggable);
+field.addEventListener('click', () => input.focus());
 input.addEventListener('keydown', (event) => event.key === 'Enter' && event.preventDefault());
 input.addEventListener('input', () => { fit(); run({ announce: false }); });
 

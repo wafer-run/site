@@ -39,12 +39,13 @@ pub fn routes() -> serde_json::Value {
         { "path": "/_inspector",    "block": "wafer-run/inspector" },
 
         // Package registry — `wafer-run/registry`, the API the `wafer` CLI
-        // calls (publish, yank, download, search, login), reached through `impresspress/router` so its
-        // requests get impresspress's pipeline (the CSRF origin policy, the
-        // audit log). The router's route to the block is registered in
+        // calls (publish, yank, download, search, login), reached through
+        // `impresspress/router` so its requests get impresspress's pipeline
+        // (the CSRF origin policy, the audit log). The router's route to the block is registered in
         // `crate::register_blocks_for_site`.
         // It has no page of its own: the content block redirects `/registry`.
         { "path": "/registry",    "block": "wafer-site/content" },
+        { "path": "/registry/",   "block": "wafer-site/content" },
         { "path": "/registry/**", "block": "impresspress/router" },
 
         // Health endpoint. 200 when every block's required `ConfigVar`s
