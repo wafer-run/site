@@ -10,17 +10,17 @@ test('the landing page runs its blocks', async ({ page }) => {
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto('/');
 
-  const input = page.getByLabel('text', { exact: true });
+  const input = page.getByLabel('Input text');
   const values = page.locator('#chain .value');
   // The values in the HTML, before any code runs, are what the blocks return.
   const shipped = await values.allTextContents();
   const original = await input.inputValue();
   await input.fill('Clear in, Clear out');
-  await expect(values).toHaveText(['clear-in-clear-out', 'https://example.com/clear-in-clear-out']);
+  await expect(values).toHaveText(['clear-in-clear-out', 'clear-in-clear-out', 'https://example.com/clear-in-clear-out', '', '']);
   await input.fill(original);
   await expect(values).toHaveText(shipped);
   await input.fill('');
-  await expect(values).toHaveText(['""', 'https://example.com/']);
+  await expect(values).toHaveText(['""', '""', 'https://example.com/', '', '']);
   expect(errors).toEqual([]);
 });
 
@@ -38,10 +38,10 @@ for (const [name, width] of [['row', 1440], ['column', 390]] as const) {
     await expect(chain.locator('.loose')).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
 
-    // Taking one off takes everything after it, and empties their arrows.
+    // Taking one off takes everything after it, and empties their slots.
     await page.getByRole('button', { name: 'link' }).click();
     await expect(caption).toContainText('slugify ran');
-    await expect(chain.locator('.tag.has')).toHaveCount(2);
+    await expect(chain.locator('.value')).toHaveText(['hello-wafer-world', '', '', '', '']);
     await expect(code).toBeHidden();
 
     await page.getByRole('button', { name: 'slugify' }).click();
@@ -68,20 +68,20 @@ test('a block can be dragged onto the chain and off it', async ({ page }) => {
   await expect(page.getByAltText('QR code for the link')).toBeVisible();
   await expect(loose).toHaveCount(0);
   await drag(90, 60);
-  await expect(loose).toHaveCount(3);
+  await expect(loose).toHaveCount(2);
   await expect(page.locator('#chain-caption')).toContainText('slugify and link ran');
 });
 
 test('a block that cannot be loaded says so, and works on the next try', async ({ page }) => {
   await page.route('**/link/block.wasm', (route) => route.abort());
   await page.goto('/');
-  const input = page.getByLabel('text', { exact: true });
+  const input = page.getByLabel('Input text');
   await input.fill('One');
   await expect(page.locator('#chain-caption')).toHaveText('link failed: it could not be downloaded.');
-  await expect(page.locator('#chain .tag.has')).toHaveCount(2);
+  await expect(page.locator('#chain .value')).toHaveText(['one', 'one', '', '', '']);
   await page.unroute('**/link/block.wasm');
   await input.fill('Two');
-  await expect(page.locator('#chain .value')).toHaveText(['two', 'https://example.com/two']);
+  await expect(page.locator('#chain .value')).toHaveText(['two', 'two', 'https://example.com/two', '', '']);
 });
 
 test('what the landing page says about its blocks is true', async ({ page }) => {

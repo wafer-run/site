@@ -15,8 +15,9 @@
     --ink:     #12161c;
     --muted:   #515b69;
     --silicon: #c5ccd6;
-    --in:      #1f4fc4;
-    --out:     #0b6f58;
+    --in:      #2c4fb3;
+    --out:     #6a3fb5;
+    --pass:    #0b6f58;
     --grant:   #ffd873;
     --sans: 'Archivo', system-ui, sans-serif;
     --mono: 'Commit Mono', ui-monospace, monospace;
@@ -38,6 +39,7 @@ code, pre, textarea { font-family: var(--mono); font-size: 0.875em; }
 pre { line-height: 1.6; overflow-x: auto; }
 .in { color: var(--in); }
 .out { color: var(--out); }
+.pass { color: var(--pass); }
 .grant { background: var(--grant); }
 
 .skip-link { position: absolute; left: 0; top: 0; padding: 0.75rem 1rem; background: var(--ink); color: #fff; transform: translateY(-100%); z-index: 2; }

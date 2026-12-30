@@ -7,16 +7,17 @@ const input = document.getElementById('chain-input');
 const caption = document.getElementById('chain-caption');
 const status = document.getElementById('chain-status');
 const tile = chain.querySelector('.tile');
-const buttons = [...chain.querySelectorAll('.block')];
-const names = buttons.map((button) => button.dataset.name);
-const arrows = buttons.map((button) => button.nextElementSibling);
-const ports = arrows.map((arrow) => arrow.querySelector('.port').textContent);
-const pieces = names.map((_, i) => [buttons[i], arrows[i], ...(i === names.length - 1 ? [tile] : [])]);
+const blocks = [...chain.querySelectorAll('.block')];
+const names = blocks.map((block) => block.dataset.name);
+const ports = blocks.map((block) => block.dataset.out);
+const inputs = blocks.map((block) => block.querySelector('.input .value'));
+const outputs = blocks.map((block) => block.querySelector('.output .value'));
+const pieces = names.map((_, i) => [blocks[i], ...(i === names.length - 1 ? [tile] : [])]);
 
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const wait = (ms) => new Promise((done) => setTimeout(done, still ? 0 : ms));
 
-let joined = buttons.filter((button) => !button.classList.contains('loose')).length;
+let joined = blocks.filter((block) => !block.classList.contains('loose')).length;
 let latest = 0;
 
 // Fetched when the visitor first reaches the chain, not on page load.
@@ -30,14 +31,14 @@ const load = (i) => (loading[i] ??= loadBlock(`/examples/${names[i]}/block.wasm`
 async function ready(i, turn) {
     const slow = setTimeout(() => {
         if (turn !== latest) return;
-        buttons[i].classList.add('fetching');
+        blocks[i].classList.add('fetching');
         say(`Fetching ${names[i]}…`);
     }, 150);
     try {
         return await load(i);
     } finally {
         clearTimeout(slow);
-        buttons[i].classList.remove('fetching');
+        blocks[i].classList.remove('fetching');
     }
 }
 
@@ -47,29 +48,38 @@ function say(text, { failed = false, announce = false } = {}) {
     if (announce) status.textContent = text;
 }
 
-function show(i, value) {
-    if (ports[i] === 'svg') {
-        // As an image, so nothing in the SVG can run.
-        const image = new Image();
-        image.alt = 'QR code for the link';
-        image.src = `data:image/svg+xml,${encodeURIComponent(value)}`;
-        // A whole number of pixels for each square keeps the code sharp.
-        const squares = Number(/width="(\d+)"/.exec(value)[1]) / 8;
-        const room = parseFloat(getComputedStyle(tile).getPropertyValue('--side')) || tile.clientWidth;
-        image.width = image.height = Math.floor((room - 20) / squares) * squares;
-        tile.replaceChildren(image);
-        tile.classList.add('has');
-    } else {
-        // Long links wrap after a slash.
-        const parts = (value || '""').split(/(?<=\/)/);
-        arrows[i].querySelector('.value').replaceChildren(
-            ...parts.flatMap((part) => [part, document.createElement('wbr')]));
-    }
-    arrows[i].classList.add('has');
+// Long links wrap after a slash.
+function fill(slot, value) {
+    slot.replaceChildren(...(value || '""').split(/(?<=\/)/).map((part) => {
+        const bit = document.createElement('span');
+        bit.textContent = part;
+        return bit;
+    }));
 }
 
-function clearFrom(first) {
-    arrows.slice(first).forEach((arrow) => arrow.classList.remove('has'));
+function show(i, value) {
+    if (ports[i] !== 'svg') {
+        fill(outputs[i], value);
+        if (i + 1 < joined) fill(inputs[i + 1], value);
+        return;
+    }
+    fill(outputs[i], `SVG image, ${Math.round(value.length / 1000)} KB`);
+    // As an image, so nothing in the SVG can run.
+    const image = new Image();
+    image.alt = 'QR code for the link';
+    image.src = `data:image/svg+xml,${encodeURIComponent(value)}`;
+    // A whole number of pixels for each square keeps the code sharp.
+    const squares = Number(/width="(\d+)"/.exec(value)[1]) / 8;
+    const room = parseFloat(getComputedStyle(tile).getPropertyValue('--side')) || tile.clientWidth;
+    image.width = image.height = Math.floor((room - 46) / squares) * squares;
+    tile.replaceChildren(image);
+    tile.classList.add('has');
+}
+
+// `received` is the first block that has not been given its input.
+function clearFrom(first, received = first) {
+    outputs.slice(first).forEach((slot) => slot.replaceChildren());
+    inputs.slice(Math.max(1, received)).forEach((slot) => slot.replaceChildren()); // the first is typed in
     if (first < names.length) {
         tile.classList.remove('has');
         tile.replaceChildren();
@@ -94,12 +104,12 @@ async function run({ fresh = names.length, announce = true } = {}) {
             value = JSON.parse(data)[ports[i]];
         } catch (error) {
             if (turn !== latest) return;
-            clearFrom(i);
+            clearFrom(i, i + 1);
             return say(`${names[i]} failed: ${error.message}.`, { failed: true, announce: true });
         }
         if (turn !== latest) return; // a newer run has its own result
         if (i >= fresh) {
-            replay(buttons[i], 'work');
+            replay(blocks[i], 'work');
             await wait(200);
             if (turn !== latest) return;
         }
@@ -121,38 +131,39 @@ function replay(element, animation) {
 /** Puts every piece in one of its two places: on the chain, or loose. */
 function settle(count) {
     joined = count;
-    buttons.forEach((button, i) => {
+    blocks.forEach((block, i) => {
         const on = i < joined;
         for (const piece of pieces[i]) {
             piece.classList.toggle('loose', !on);
             piece.style.removeProperty('--px');
             piece.style.removeProperty('--py');
         }
-        button.setAttribute('aria-label', `${names[i]}, ${on ? 'connected. Press to disconnect' : 'loose. Press to connect'}`);
+        block.querySelector('button').setAttribute('aria-label', `${names[i]}, ${on ? 'connected. Press to disconnect' : 'loose. Press to connect'}`);
     });
 }
 
 const SEAT = 26; // px from its place at which a dragged block connects
 const UNSEAT = 44; // and at which it comes off again
 
-function draggable(button, i) {
+function draggable(block, i) {
     let drag, dragged = false;
 
-    button.addEventListener('pointerdown', (event) => {
+    block.addEventListener('pointerdown', (event) => {
         dragged = false;
+        if (event.target === input) return;
         // Where the chain runs downward, a swipe scrolls the page.
-        if (event.button || getComputedStyle(button).touchAction !== 'none') return;
+        if (event.button || getComputedStyle(block).touchAction !== 'none') return;
         drag = { x: event.clientX, y: event.clientY };
-        button.setPointerCapture(event.pointerId);
+        block.setPointerCapture(event.pointerId);
     });
 
-    button.addEventListener('pointermove', (event) => {
+    block.addEventListener('pointermove', (event) => {
         if (!drag) return;
         const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
         if (!dragged) {
             if (Math.hypot(dx, dy) < 6) return;
             dragged = true;
-            const [x, y = 0] = i < joined ? [0, 0] : getComputedStyle(button).translate.split(' ').map(parseFloat);
+            const [x, y = 0] = i < joined ? [0, 0] : getComputedStyle(block).translate.split(' ').map(parseFloat);
             Object.assign(drag, { first: Math.min(i, joined), seated: i < joined, homeX: x || 0, homeY: y });
             chain.classList.add('dragging');
         }
@@ -183,10 +194,11 @@ function draggable(button, i) {
         }
         drag = undefined;
     };
-    button.addEventListener('pointerup', drop);
-    button.addEventListener('pointercancel', drop);
+    block.addEventListener('pointerup', drop);
+    block.addEventListener('pointercancel', drop);
 
-    button.addEventListener('click', async () => {
+    block.addEventListener('click', async (event) => {
+        if (event.target === input) return;
         if (dragged) { dragged = false; return; }
         if (i < joined) {
             settle(i);
@@ -210,7 +222,7 @@ function fit() {
     input.style.height = `${input.scrollHeight}px`;
 }
 
-buttons.forEach(draggable);
+blocks.forEach(draggable);
 input.addEventListener('keydown', (event) => event.key === 'Enter' && event.preventDefault());
 input.addEventListener('input', () => { fit(); run({ announce: false }); });
 
@@ -224,5 +236,5 @@ for (const event of ['pointerenter', 'focusin', 'touchstart']) {
 settle(joined);
 fit();
 input.readOnly = false;
-buttons.forEach((button) => { button.disabled = false; });
+blocks.forEach((block) => { block.querySelector('button').disabled = false; });
 chain.classList.add('hint');

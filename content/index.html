@@ -24,32 +24,62 @@
             </div>
         </section>
 
-        <!-- Blocks that connect. A filled arrow holds a value and an outlined one is
-             empty. Works as a picture without JavaScript; js/chain.js brings it to life. -->
+        <!-- Blocks that connect: each one's output is the next one's input. Works as
+             a picture without JavaScript; js/chain.js brings it to life. -->
         <section class="stage" aria-label="Connect blocks">
             <div class="chain" id="chain">
-                <div class="tag in has">
-                    <label class="port" for="chain-input">text</label>
-                    <div class="arrow"><textarea id="chain-input" rows="1" maxlength="32" spellcheck="false" autocomplete="off" placeholder="Type a title" readonly>Hello, WAFER world!</textarea></div>
+                <div class="entry"></div>
+                <div class="block blue" data-name="slugify" data-out="slug">
+                    <div class="face">
+                        <div class="head">
+                            <button type="button" disabled>slugify</button>
+                            <div class="meta"><span>2 tests pass</span><span>88 KB gzipped</span></div>
+                        </div>
+                        <div class="port input">
+                            <label for="chain-input" class="name">Input <i>text</i></label>
+                            <div class="slot"><textarea id="chain-input" rows="1" maxlength="32" spellcheck="false" autocomplete="off" placeholder="Type a title" readonly>Hello, WAFER world!</textarea></div>
+                        </div>
+                        <div class="port output">
+                            <div class="name">Output <i>slug</i></div>
+                            <div class="slot"><span class="value"><span>hello-wafer-world</span></span></div>
+                        </div>
+                    </div>
                 </div>
-
-                <button class="block" type="button" data-name="slugify" disabled>
-                    <span class="face"><strong>slugify</strong><span class="meta"><span>2 tests pass</span><span>88 KB gzipped</span></span></span>
-                </button>
-                <div class="tag has"><span class="port">slug</span><div class="arrow"><span class="value">hello-wafer-world</span></div></div>
-
-                <button class="block" type="button" data-name="link" disabled>
-                    <span class="face"><strong>link</strong><span class="meta"><span>2 tests pass</span><span>81 KB gzipped</span></span></span>
-                </button>
-                <div class="tag has"><span class="port">url</span><div class="arrow"><span class="value">https://<wbr>example.com/<wbr>hello-wafer-world</span></div></div>
-
-                <button class="block loose" type="button" data-name="qr-code" disabled>
-                    <span class="face"><strong>qr-code</strong><span class="meta"><span>2 tests pass</span><span>95 KB gzipped</span></span></span>
-                </button>
-                <div class="tag stub loose"><span class="port">svg</span><div class="arrow"></div></div>
+                <div class="block lilac" data-name="link" data-out="url">
+                    <div class="face">
+                        <div class="head">
+                            <button type="button" disabled>link</button>
+                            <div class="meta"><span>2 tests pass</span><span>81 KB gzipped</span></div>
+                        </div>
+                        <div class="port input">
+                            <div class="name">Input <i>slug</i></div>
+                            <div class="slot"><span class="value"><span>hello-wafer-world</span></span></div>
+                        </div>
+                        <div class="port output">
+                            <div class="name">Output <i>url</i></div>
+                            <div class="slot"><span class="value"><span>https://</span><span>example.com/</span><span>hello-wafer-world</span></span></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="block peach loose" data-name="qr-code" data-out="svg">
+                    <div class="face">
+                        <div class="head">
+                            <button type="button" disabled>qr-code</button>
+                            <div class="meta"><span>2 tests pass</span><span>95 KB gzipped</span></div>
+                        </div>
+                        <div class="port input">
+                            <div class="name">Input <i>url</i></div>
+                            <div class="slot"><span class="value"></span></div>
+                        </div>
+                        <div class="port output">
+                            <div class="name">Output <i>svg</i></div>
+                            <div class="slot"><span class="value"></span></div>
+                        </div>
+                    </div>
+                </div>
                 <div class="tile loose"></div>
             </div>
-            <p class="caption" id="chain-caption">Type in the blue arrow, or connect <b>qr-code</b> to the chain.</p>
+            <p class="caption" id="chain-caption">Type in the first input, or connect <b>qr-code</b> to the chain.</p>
             <p class="chain-note">These are real compiled blocks. On this page a <a href="/js/block.js">short script</a> stands in for the WAFER runtime.</p>
             <p class="visually-hidden" id="chain-status" role="status"></p>
         </section>
@@ -61,8 +91,8 @@
                 <h3>Test the compiled file</h3>
                 <p>Each test is an input and the exact output it should give. <code>wafer test</code> runs them against the WebAssembly, not the source.</p>
                 <pre class="terminal"><code>$ wafer test
-<span class="out">PASS</span>  missing-text.json
-<span class="out">PASS</span>  title.json
+<span class="pass">PASS</span>  missing-text.json
+<span class="pass">PASS</span>  title.json
 
 Results: 2 passed, 0 failed, 2 total</code></pre>
             </div>
