@@ -70,15 +70,17 @@ jobs:
       - name: cargo test
         working-directory: site
         run: cargo test --locked
-      # The block the landing page and the quick start show: its source
+      # The blocks the landing page and the quick start show: their source
       # builds, and passes its tests, with the pinned CLI and SDK.
-      - name: Example block
-        working-directory: site/examples/slugify
+      - name: Example blocks
+        working-directory: site/examples
         run: |
           rustup target add wasm32-wasip1
-          cargo build --locked --manifest-path ../../../wafer-run/Cargo.toml -p wafer-cli
-          ../../../wafer-run/target/debug/wafer build
-          ../../../wafer-run/target/debug/wafer test
+          cargo build --locked --manifest-path ../../wafer-run/Cargo.toml -p wafer-cli
+          wafer="$PWD/../../wafer-run/target/debug/wafer"
+          for block in slugify link qr-code; do
+            (cd "$block" && "$wafer" build && "$wafer" test)
+          done
 
   playwright:
     runs-on: ubuntu-latest

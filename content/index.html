@@ -9,26 +9,10 @@
     <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/css/theme.css">
     <link rel="stylesheet" href="/css/home.css">
-    <script type="module" src="/js/demo.js"></script>
+    <link rel="stylesheet" href="/css/chain.css">
+    <script type="module" src="/js/chain.js"></script>
 </head>
 <body>
-    <!-- A silicon wafer: a disc cut into dies. Each die is a block. -->
-    <div class="backdrop" aria-hidden="true"><svg class="disc" viewBox="0 0 600 600">
-        <defs>
-            <pattern id="dies" width="60" height="60" patternUnits="userSpaceOnUse">
-                <path d="M60 0H0V60" fill="none" stroke="#c5ccd6" stroke-width="2"/>
-            </pattern>
-            <clipPath id="edge"><path d="M300 4A296 296 0 1 1 299 4L292 18H308Z"/></clipPath>
-        </defs>
-        <g clip-path="url(#edge)">
-            <rect width="600" height="600" fill="#e4e9ef"/>
-            <rect x="120" y="240" width="60" height="60" fill="#1f4fc4"/>
-            <rect x="180" y="240" width="60" height="60" fill="#12161c"/>
-            <rect x="240" y="240" width="60" height="60" fill="#0b6f58"/>
-            <rect width="600" height="600" fill="url(#dies)"/>
-        </g>
-        <circle cx="300" cy="300" r="295" fill="none" stroke="#c5ccd6" stroke-width="3"/>
-    </svg></div>
 {{HEADER}}
     <main id="main-content">
         <section class="hero">
@@ -40,26 +24,40 @@
             </div>
         </section>
 
-        <section class="demo" aria-label="Try a block">
-            <div class="port">
-                <label class="in" for="demo-input">Input</label>
-                <textarea id="demo-input" rows="3" spellcheck="false" autocomplete="off">{"text": "Hello, WAFER world!"}</textarea>
+        <!-- Blocks that connect. A filled arrow holds a value and an outlined one is
+             empty. Works as a picture without JavaScript; js/chain.js brings it to life. -->
+        <section class="stage" aria-label="Connect blocks">
+            <div class="chain" id="chain">
+                <div class="tag in has">
+                    <label class="port" for="chain-input">text</label>
+                    <div class="arrow"><textarea id="chain-input" rows="1" maxlength="32" spellcheck="false" autocomplete="off" placeholder="Type a title" readonly>Hello, WAFER world!</textarea></div>
+                </div>
+
+                <button class="block" type="button" data-name="slugify" disabled>
+                    <span class="face"><strong>slugify</strong><span class="meta"><span>2 tests pass</span><span>88 KB gzipped</span></span></span>
+                </button>
+                <div class="tag has"><span class="port">slug</span><div class="arrow"><span class="value">hello-wafer-world</span></div></div>
+
+                <button class="block" type="button" data-name="link" disabled>
+                    <span class="face"><strong>link</strong><span class="meta"><span>2 tests pass</span><span>81 KB gzipped</span></span></span>
+                </button>
+                <div class="tag has"><span class="port">url</span><div class="arrow"><span class="value">https://<wbr>example.com/<wbr>hello-wafer-world</span></div></div>
+
+                <button class="block loose" type="button" data-name="qr-code" disabled>
+                    <span class="face"><strong>qr-code</strong><span class="meta"><span>2 tests pass</span><span>95 KB gzipped</span></span></span>
+                </button>
+                <div class="tag stub loose"><span class="port">svg</span><div class="arrow"></div></div>
+                <div class="tile loose"></div>
             </div>
-            <div class="die">
-                <strong>slugify</strong>
-                <span id="demo-status">Edit the input to run it</span>
-            </div>
-            <div class="port">
-                <span class="out">Output</span>
-                <output id="demo-output" for="demo-input">{"slug":"hello-wafer-world"}</output>
-            </div>
+            <p class="caption" id="chain-caption">Type in the blue arrow, or connect <b>qr-code</b> to the chain.</p>
+            <p class="chain-note">These are real compiled blocks. On this page a <a href="/js/block.js">short script</a> stands in for the WAFER runtime.</p>
+            <p class="visually-hidden" id="chain-status" role="status"></p>
         </section>
-        <p class="demo-note">This is the real compiled block, running in your browser. Here a <a href="/js/block.js">short script</a> stands in for the WAFER runtime.</p>
 
         <section class="source">
             <div>
-                <h2>This is the whole block</h2>
-                <p>It describes its input with a JSON Schema, the format language models already use for tools. An agent can write the block, test it, and later call it as a tool.</p>
+                <h2>This is a whole block</h2>
+                <p>This is <code>slugify</code>. It describes its input with a JSON Schema, the format language models already use for tools. An agent can write the block, test it, and later call it as a tool.</p>
                 <h3>Test the compiled file</h3>
                 <p>Each test is an input and the exact output it should give. <code>wafer test</code> runs them against the WebAssembly, not the source.</p>
                 <pre class="terminal"><code>$ wafer test
@@ -87,7 +85,7 @@ Results: 2 passed, 0 failed, 2 total</code></pre>
                 </div>
                 <div>
                     <dt>Small</dt>
-                    <dd><p>One block is one <code>.wasm</code> file. The one above is <span id="block-size">295 KB, or 88 KB compressed</span>. There is no container image to build or ship.</p></dd>
+                    <dd><p>One block is one <code>.wasm</code> file. <code>slugify</code> is <span id="block-size">295 KB, or 88 KB compressed</span>. There is no container image to build or ship.</p></dd>
                 </div>
                 <div>
                     <dt>Portable</dt>
@@ -103,7 +101,7 @@ Results: 2 passed, 0 failed, 2 total</code></pre>
 
         <section class="start">
             <h2>Build your first block</h2>
-            <p>You need Rust, the one language with an SDK today.</p>
+            <p>You need <a href="https://rustup.rs">Rust</a>.</p>
             <pre tabindex="0"><code>rustup target add wasm32-wasip1
 cargo install --git https://github.com/wafer-run/wafer-run wafer-cli
 wafer new myorg/slugify</code></pre>

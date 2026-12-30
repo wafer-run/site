@@ -1,0 +1,120 @@
+/* The landing page's connected blocks: a row, or a column on narrow screens. */
+.stage { container-type: inline-size; }
+.chain {
+  /* One unit is 1/72 of the row, and the connected row is 72 units wide. */
+  --u: min(16px, calc(100cqw / 72));
+  --T: calc(var(--u) * 4);      /* arrow thickness */
+  --D: calc(var(--u) * 2);      /* arrow point depth: half the thickness, so 45 degrees */
+  --W: calc(var(--u) * 7.5);   /* block width */
+  --H: calc(var(--u) * 10.5);     /* block height */
+  --G: calc(var(--u) * 11.5);  /* arrow length between two blocks */
+  --seam: 4px;
+  --dx: calc(var(--u) * 2.5); --dy: calc(var(--u) * 2);  /* where a loose piece rests */
+  display: flex; align-items: center; height: calc(var(--H) + var(--dy)); padding-bottom: var(--dy);
+  position: relative;
+}
+
+/* arrows */
+.tag { --c: var(--out); position: relative; flex: none; width: calc(var(--G) + var(--D) - var(--seam)); margin-right: calc(var(--seam) - var(--D)); z-index: 1; }
+.tag.in { --c: var(--in); }
+.tag.stub { width: calc(var(--u) * 4.5 - var(--seam)); margin-right: var(--seam); }
+.port { position: absolute; left: 12px; bottom: calc(100% + 6px); font: 650 .875rem/1 var(--sans); color: var(--c); letter-spacing: 0; }
+.arrow { position: relative; height: var(--T); display: flex; align-items: center; padding: 0 calc(var(--D) - 8px) 0 12px; }
+.arrow::before, .arrow::after { content: ""; position: absolute; inset: 0; z-index: -1; }
+.arrow::before { background: var(--c); clip-path: polygon(0 0, calc(100% - var(--D)) 0, 100% 50%, calc(100% - var(--D)) 100%, 0 100%); }
+/* the paper cover turns a filled arrow into an outlined one: outlined means nothing is in it */
+.arrow::after { background: var(--paper);
+  clip-path: polygon(2px 2px, calc(100% - var(--D) - .83px) 2px, calc(100% - 2.83px) 50%, calc(100% - var(--D) - .83px) calc(100% - 2px), 2px calc(100% - 2px));
+  transition: clip-path .22s cubic-bezier(.3, 0, .2, 1); }
+.tag.has .arrow::after { clip-path: polygon(100% 2px, 100% 2px, 100% 50%, 100% calc(100% - 2px), 100% calc(100% - 2px)); }
+.value, .arrow textarea { color: #fff; min-width: 0; }
+.value { font: 400 max(12px, calc(var(--u) * .8125))/1.3 var(--mono); overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; transition: opacity .12s; }
+.tag:not(.has) .value { opacity: 0; transition: none; }
+.arrow textarea { display: block; width: 100%; border: 0; background: none; resize: none; padding: 0; font: 600 max(14px, var(--u))/1.25 var(--sans); field-sizing: content; max-height: calc(var(--T) - 8px); padding-bottom: 2px;
+  text-decoration: underline; text-decoration-color: #ffffff66; text-decoration-thickness: 1px; text-underline-offset: .2em; }
+.arrow textarea::placeholder { color: #ffffffb3; }
+.arrow textarea:hover { text-decoration-color: #fff; }
+.arrow textarea:focus { outline: 0; text-decoration-color: #fff; }
+.tag.in:focus-within::after { content: ""; position: absolute; left: -6px; right: calc(var(--D) - 2px); top: -6px; bottom: -6px; border: 2px solid var(--in); border-right: 0; pointer-events: none; }
+
+/* blocks */
+.block { flex: none; width: var(--W); height: var(--H); border: 0; padding: 0; background: none; color: #fff; font: inherit; text-align: left; cursor: grab; position: relative; touch-action: none; -webkit-tap-highlight-color: transparent; }
+.block .face { position: absolute; inset: 0; background: var(--ink); display: flex; flex-direction: column; justify-content: space-between; padding: calc(var(--u) * .875) calc(var(--u) * .875) calc(var(--u) * .8);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 calc(50% + var(--T) / 2), var(--D) 50%, 0 calc(50% - var(--T) / 2)); }
+.block strong { font: 650 calc(var(--u) * 1.375)/1.1 var(--sans); letter-spacing: -.01em; }
+.block .meta { display: grid; gap: 1px; font: 450 max(11.5px, calc(var(--u) * .75))/1.35 var(--sans); color: #aab4c2; }
+/* the path the data takes through the block */
+.block .face::before { content: ""; position: absolute; left: var(--D); right: 0; top: calc(50% - 1px); height: 2px; background: #2b323d; }
+.block .face::after { content: ""; position: absolute; left: var(--D); right: 0; top: calc(50% - 1px); height: 2px; background: #fff; transform-origin: left; scale: 0 1; }
+.block.work .face::after { animation: through .2s linear both; }
+.block.fetching .face::after { animation: through .9s linear infinite; }
+@keyframes through-down { 0% { scale: 1 0; transform-origin: top; } 50% { scale: 1 1; transform-origin: top; } 50.01% { scale: 1 1; transform-origin: bottom; } 100% { scale: 1 0; transform-origin: bottom; } }
+@keyframes through { 0% { scale: 0 1; transform-origin: left; } 50% { scale: 1 1; transform-origin: left; } 50.01% { scale: 1 1; transform-origin: right; } 100% { scale: 0 1; transform-origin: right; } }
+.block:focus-visible { outline: 0; }
+.block:focus-visible .face { box-shadow: inset 0 0 0 3px var(--ink), inset 0 0 0 5px #fff; }
+.block:active, .dragging .block { cursor: grabbing; }
+.block:disabled { cursor: default; }
+/* loose pieces lean toward the chain under the pointer */
+@media (hover: hover) {
+  .chain:not(.dragging):has(.block.loose:hover) .loose { --px: calc(var(--dx) * .8); --py: calc(var(--dy) * .8); }
+}
+
+/* the finished thing */
+.tile { flex: none; width: var(--H); height: var(--H); background: #fff; box-shadow: inset 0 0 0 1px var(--silicon); display: grid; place-items: center; opacity: 0; }
+.tile img { display: block; image-rendering: pixelated; }
+.tile.has { opacity: 1; }
+.tile.printing img { animation: print .28s steps(7) both; }
+@keyframes print { 0% { clip-path: inset(0 0 100% 0); } 100% { clip-path: inset(0); } }
+
+/* loose pieces rest down and to the right of where they connect */
+.block, .tag, .tile { transition: translate .26s cubic-bezier(.2, .9, .25, 1.15); translate: var(--px, 0px) var(--py, 0px); }
+.loose { --px: var(--dx); --py: var(--dy); }
+.dragging .block, .dragging .tag, .dragging .tile { transition: none; }
+.chain.thud { animation: thud .18s cubic-bezier(.3, 0, .3, 1); }
+@keyframes thud-down { 35% { translate: 0 -3px; } }
+@keyframes thud { 35% { translate: -3px 0; } }
+.chain.hint .loose { animation: hint 1.1s cubic-bezier(.4, 0, .2, 1) 2.2s 2; }
+@keyframes hint { 30% { translate: calc(var(--dx) * .55) calc(var(--dy) * .55); } 60%, 100% { translate: var(--dx) var(--dy); } }
+
+.caption { margin-top: 1.25rem; }
+.caption.failed { font-weight: 600; }
+.chain-note { color: var(--muted); }
+.caption b { font-weight: 650; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- narrow: the same pieces, turned to run downward ---------- */
+@container (max-width: 60rem) {
+  .chain { --u: 16px; --T: 56px; --D: 28px; --H: 72px; --dx: 0px; --dy: 36px;
+    flex-direction: column; align-items: stretch; height: auto; padding-bottom: var(--dy); max-width: 30rem; }
+  .tag { width: auto; margin: 0 0 calc(var(--seam) - var(--D)); }
+  .tag.stub { width: auto; margin: 0 0 var(--seam); }
+  .port { position: static; left: 0; display: block; color: #fff; opacity: .8; padding: 11px 16px 0; font-size: .8125rem; position: relative; z-index: 1; }
+  .tag:not(.has) .port { color: var(--c); opacity: 1; }
+  .arrow { height: auto; min-height: calc(26px + var(--D)); padding: 3px 16px calc(12px + var(--D)); position: static; }
+  .tag.stub .arrow, .tag:not(.has) .arrow { min-height: calc(12px + var(--D)); padding: 0; }
+  .tag:not(.has) .value { display: none; }
+  .arrow::before { clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--D)), calc(50% + var(--T) / 2) calc(100% - var(--D)), 50% 100%, calc(50% - var(--T) / 2) calc(100% - var(--D)), 0 calc(100% - var(--D))); }
+  .arrow::after { clip-path: polygon(2px 2px, calc(100% - 2px) 2px, calc(100% - 2px) calc(100% - var(--D) - 2px), calc(50% + var(--T) / 2 - .83px) calc(100% - var(--D) - 2px), 50% calc(100% - 2.83px), calc(50% - var(--T) / 2 + .83px) calc(100% - var(--D) - 2px), 2px calc(100% - var(--D) - 2px));
+    transition: clip-path .22s cubic-bezier(.3, 0, .2, 1); }
+  .tag.has .arrow::after { clip-path: polygon(2px 100%, calc(100% - 2px) 100%, calc(100% - 2px) 100%, calc(50% + var(--T) / 2 - .83px) 100%, 50% 100%, calc(50% - var(--T) / 2 + .83px) 100%, 2px 100%); }
+  .value { font-size: .875rem; -webkit-line-clamp: 2; }
+  .arrow textarea { font-size: 1.125rem; max-height: none; }
+  .tag.in:focus-within::after { left: -6px; right: -6px; top: -6px; bottom: calc(var(--D) - 2px); border: 2px solid var(--in); border-bottom: 0; }
+  .block { width: auto; height: var(--H); touch-action: manipulation; cursor: pointer; }
+  .block .face { flex-direction: row; align-items: flex-end; padding: 0 16px 13px;
+    clip-path: polygon(0 0, calc(50% - var(--T) / 2) 0, 50% var(--D), calc(50% + var(--T) / 2) 0, 100% 0, 100% 100%, 0 100%); }
+  .block strong { font-size: 1.375rem; }
+  .block .meta { text-align: right; font-size: .75rem; }
+  .block .face::before, .block .face::after { left: calc(50% - 1px); right: auto; width: 2px; top: var(--D); bottom: 0; height: auto; }
+  .block .face::after { scale: 1 0; }
+  .block.work .face::after { animation-name: through-down; }
+  .block.fetching .face::after { animation-name: through-down; }
+  .tile { --side: 176px; width: auto; height: 0; overflow: hidden; box-shadow: none; background: none; }
+  .tile img { box-sizing: content-box; padding: 12px; background: #fff; }
+  .tile.has { height: 208px; }
+  .chain.thud { animation-name: thud-down; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chain, .chain *, .chain *::before, .chain *::after { animation: none !important; transition: none !important; }
+}

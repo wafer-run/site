@@ -1,36 +1,108 @@
 import { test, expect } from '@playwright/test';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 
-test('the landing page runs the example block', async ({ page }) => {
+const BLOCKS = ['slugify', 'link', 'qr-code'];
+
+test('the landing page runs its blocks', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await page.goto('/');
 
-  const input = page.getByLabel('Input');
-  const output = page.locator('#demo-output');
-  // The output in the HTML, before any code runs, is what the block returns.
-  const shipped = await output.textContent();
+  const input = page.getByLabel('text', { exact: true });
+  const values = page.locator('#chain .value');
+  // The values in the HTML, before any code runs, are what the blocks return.
+  const shipped = await values.allTextContents();
   const original = await input.inputValue();
-  await input.fill('{"text": "Clear in, Clear out"}');
-  await expect(output).toHaveText('{"slug":"clear-in-clear-out"}');
+  await input.fill('Clear in, Clear out');
+  await expect(values).toHaveText(['clear-in-clear-out', 'https://example.com/clear-in-clear-out']);
   await input.fill(original);
-  await expect(output).toHaveText(shipped!);
-
-  await input.fill('{}');
-  await expect(output).toContainText('missing field `text`');
-  await input.fill(JSON.stringify({ text: 'long '.repeat(20000) }));
-  await expect(output).toContainText('long-long');
+  await expect(values).toHaveText(shipped);
+  await input.fill('');
+  await expect(values).toHaveText(['""', 'https://example.com/']);
   expect(errors).toEqual([]);
 });
 
-test('the block size on the landing page is true', async ({ page }) => {
-  const wasm = readFileSync('public/examples/slugify/block.wasm');
-  const kb = (bytes: Buffer) => `${Math.round(bytes.length / 1000)} KB`;
+for (const [name, width] of [['row', 1440], ['column', 390]] as const) {
+  test(`blocks connect and disconnect (${name})`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/');
+    const chain = page.locator('#chain');
+    const caption = page.locator('#chain-caption');
+    const code = page.getByAltText('QR code for the link');
+
+    await page.getByRole('button', { name: 'qr-code' }).press('Enter');
+    await expect(caption).toContainText('slugify, link and qr-code ran');
+    await expect(code).toBeVisible();
+    await expect(chain.locator('.loose')).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+
+    // Taking one off takes everything after it, and empties their arrows.
+    await page.getByRole('button', { name: 'link' }).click();
+    await expect(caption).toContainText('slugify ran');
+    await expect(chain.locator('.tag.has')).toHaveCount(2);
+    await expect(code).toBeHidden();
+
+    await page.getByRole('button', { name: 'slugify' }).click();
+    await expect(caption).toContainText('Nothing is connected');
+    await page.getByRole('button', { name: 'link' }).click();
+    await expect(code).toBeVisible();
+  });
+}
+
+test('a block can be dragged onto the chain and off it', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/');
-  await expect(page.locator('#block-size')).toHaveText(
-    `${kb(wasm)}, or ${kb(gzipSync(wasm, { level: 9 }))} compressed`);
+  const block = page.getByRole('button', { name: 'qr-code' });
+  const loose = page.locator('#chain .loose');
+  const drag = async (dx: number, dy: number) => {
+    const box = (await block.boundingBox())!;
+    const [x, y] = [box.x + box.width / 2, box.y + 20];
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + dx, y + dy, { steps: 8 });
+    await page.mouse.up();
+  };
+  await drag(-40, -32);
+  await expect(page.getByAltText('QR code for the link')).toBeVisible();
+  await expect(loose).toHaveCount(0);
+  await drag(90, 60);
+  await expect(loose).toHaveCount(3);
+  await expect(page.locator('#chain-caption')).toContainText('slugify and link ran');
+});
+
+test('a block that cannot be loaded says so, and works on the next try', async ({ page }) => {
+  await page.route('**/link/block.wasm', (route) => route.abort());
+  await page.goto('/');
+  const input = page.getByLabel('text', { exact: true });
+  await input.fill('One');
+  await expect(page.locator('#chain-caption')).toHaveText('link failed: it could not be downloaded.');
+  await expect(page.locator('#chain .tag.has')).toHaveCount(2);
+  await page.unroute('**/link/block.wasm');
+  await input.fill('Two');
+  await expect(page.locator('#chain .value')).toHaveText(['two', 'https://example.com/two']);
+});
+
+test('what the landing page says about its blocks is true', async ({ page }) => {
+  // Compressors differ by a few bytes, so a stated size may be off by one.
+  const expectKb = (text: string, bytes: Buffer) =>
+    expect(Math.abs(parseInt(text) - bytes.length / 1000), text).toBeLessThan(1);
+  await page.goto('/');
+  for (const name of BLOCKS) {
+    const wasm = readFileSync(`public/examples/${name}/block.wasm`);
+    const zipped = gzipSync(wasm, { level: 9 });
+    const tests = readdirSync(`examples/${name}/tests`).filter((f) => f.endsWith('.expected.json'));
+    const [passing, size] = await page.locator(`[data-name="${name}"] .meta span`).allTextContents();
+    expect(passing).toBe(`${tests.length} tests pass`);
+    expect(size).toMatch(/^\d+ KB gzipped$/);
+    expectKb(size, zipped);
+    if (name === 'slugify') {
+      const [raw, compressed] = (await page.locator('#block-size').innerText()).split(', or ');
+      expectKb(raw, wasm);
+      expectKb(compressed, zipped);
+    }
+  }
 });
 
 test('every internal link and asset resolves', async ({ page, request }) => {

@@ -90,7 +90,7 @@ On Cloudflare every setting is a row of D1's variables table, and only an admin 
 - `src/blocks/content.rs` — serves `dist/` from the storage service each target passes it (local disk natively, R2 on Cloudflare)
 - `src/flows/site.rs` — top-level flow + route table
 - `content/` — landing page and docs HTML; `build.rs` renders these into `dist/`
-- `examples/slugify/` — the block the landing page runs and the quick start builds. After changing it, run `wafer build && wafer test` there and copy `target/block.wasm` to `public/examples/slugify/`
+- `examples/` — the blocks the landing page connects; the quick start builds `slugify`. After changing one, run `wafer build && wafer test` in its folder and copy `target/block.wasm` to `public/examples/<block>/`
 - `tests/` — Rust integration tests + Playwright end-to-end suites under `tests/e2e/`
 
 ## History

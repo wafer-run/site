@@ -1,0 +1,6 @@
+[package]
+org = "myorg"
+name = "link"
+version = "0.1.0"
+abi = 1
+summary = "Turn a slug into a link"
