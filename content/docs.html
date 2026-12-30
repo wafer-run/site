@@ -1,49 +1,44 @@
 <!--
-TITLE: Quick Start — wafer.run docs
+TITLE: Quick start | wafer.run docs
 ACTIVE: quick-start
 -->
+<h1>Quick start</h1>
+<p>Build a block that turns a title into a URL slug, and test it.</p>
 
-<h2>Quick Start</h2>
-<p>Create and run your first block in under a minute.</p>
+<h2>Install the CLI</h2>
+<p>You need <a href="https://rustup.rs">Rust</a>. The CLI is not on crates.io yet, so install it from the repository:</p>
+<pre><code>rustup target add wasm32-wasip1
+cargo install --git https://github.com/wafer-run/wafer-run wafer-cli</code></pre>
 
-<h3>1. Install the CLI</h3>
-<pre><code>npm install -g wafer-run</code></pre>
+<h2>Create the block</h2>
+<pre><code>wafer new myorg/slugify
+cd slugify
+cargo add serde --features derive
+cargo add serde_json</code></pre>
+<p>Replace <code>src/lib.rs</code> with this:</p>
+<pre><code>{{SLUGIFY_SOURCE}}</code></pre>
+<p>Or download it:</p>
+<pre><code>curl -o src/lib.rs https://wafer.run/examples/slugify/lib.rs</code></pre>
 
-<h3>2. Create a Project</h3>
-<pre><code>wafer init my-app
-cd my-app
-npm install</code></pre>
-<p>This scaffolds a project with a hello-world block, flow config, and build setup.</p>
+<h2>Add its tests</h2>
+<p>A test is a pair of files: <code>title.json</code> holds the input and <code>title.expected.json</code> the exact result. Replace the generated test with two pairs, one for a title and one for a missing field:</p>
+<pre><code>rm tests/echo.json
+cd tests
+curl --remote-name-all https://wafer.run/examples/slugify/tests/{title,missing-text}{,.expected}.json
+cd ..</code></pre>
 
-<h3>3. Your Block</h3>
-<p>Open <code>blocks/hello/index.ts</code> — the generated starter block:</p>
-<pre><code>import { Block, BlockInfo, Context, Message, Result, register } from "wafer-sdk-ts";
+<h2>Build and test</h2>
+<pre><code>wafer build
+wafer test</code></pre>
+<pre><code>PASS  missing-text.json
+PASS  title.json
 
-class HelloBlock extends Block {
-    info(): BlockInfo {
-        return { name: "hello", version: "1.0.0", interface: "handler@v1", summary: "Says hello" };
-    }
+Results: 2 passed, 0 failed, 2 total</code></pre>
+<p>The finished block is one file, <code>target/block.wasm</code>.</p>
 
-    handle(ctx: Context, msg: Message): Result {
-        return msg.respond(200, '{"hello":"world"}', "application/json");
-    }
-}
-
-register(new HelloBlock());</code></pre>
-
-<h3>4. Run It</h3>
-<pre><code>wafer dev</code></pre>
-<p>This builds your block to WASM and starts a dev server with live reload on port 8080.</p>
-
-<h3>5. Test It</h3>
-<pre><code>curl http://localhost:8080
-# {"hello":"world"}</code></pre>
-
-<h3>Next Steps</h3>
+<h2>Next</h2>
 <ul>
-    <li><a href="/docs/core-concepts">Core Concepts</a> — understand messages, blocks, flows, interfaces, and actions</li>
-    <li><a href="/docs/creating-a-block">Creating a Block</a> — write blocks in TypeScript, Go, or Rust</li>
-    <li><a href="/docs/running-a-block">Running a Block</a> — host blocks with the Node.js, Go, or Rust runtime</li>
-    <li><a href="/docs/cli">CLI</a> — full command reference for <code>wafer</code></li>
-    <li><a href="/docs/registry">Package Registry</a> — publish and install blocks, flows, and interfaces</li>
+    <li><a href="/docs/running-a-block">Run the block</a> behind an HTTP server.</li>
+    <li><a href="/docs/creating-a-block">Write your own</a>: inputs, outputs, errors and tests.</li>
+    <li><a href="/docs/block-capabilities">Give a block permissions</a> to use the network or a database.</li>
 </ul>

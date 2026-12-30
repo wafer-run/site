@@ -3,7 +3,7 @@ TITLE: WaferFlow Spec — wafer.run docs
 ACTIVE: waferflow-spec
 -->
 
-<h2>WaferFlow Spec</h2>
+<h1>WaferFlow Spec</h1>
 <p>This page is the formal specification for WaferFlow v0.1.0. For an introduction, see <a href="/docs/waferflow">WaferFlow Overview</a>.</p>
 
 <h3>Types</h3>
@@ -76,7 +76,7 @@ ACTIVE: waferflow-spec
 }</code></pre>
 <p>Set at most one of <code>timeout</code> and <code>timeout_ms</code>; either must be greater than zero and at most 24 hours. Any other key, or any other <code>on_error</code> value, fails to parse. See <a href="#error-handling">Error Handling</a> for <code>on_error</code>.</p>
 
-<p>Block metadata (a block's id, ports and runtime) is not part of a flow document and is not in the flow schema; see <a href="/docs/waferflow-blocks">WaferFlow Blocks</a>.</p>
+<p>Block metadata (a block's id, ports and runtime) is not part of a flow document and is not in the flow schema.</p>
 
 <h3>Flow Control</h3>
 

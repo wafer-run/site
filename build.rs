@@ -4,162 +4,97 @@ use std::{
     path::{Path, PathBuf},
 };
 
+/// Renders the site into `dist/`, the folder the content block serves:
+/// `public/` as it is, `content/theme.css`, the landing page with the example
+/// block's own files filled in, and each docs page wrapped in the docs chrome.
 fn main() {
-    let manifest_dir = env::var("CARGO_MANIFEST_DIR")
-        .expect("CARGO_MANIFEST_DIR not set (this should only happen outside cargo)");
-    let out_dir =
-        env::var("OUT_DIR").expect("OUT_DIR not set (this should only happen outside cargo)");
-
-    let content_dir = Path::new(&manifest_dir).join("content");
-    let public_dir = Path::new(&manifest_dir).join("public");
-    let partials_dir = content_dir.join("_partials");
-
-    // Two output targets: OUT_DIR (for include_str!) and dist/ (for web block serving)
-    let out_content_dir = Path::new(&out_dir).join("content");
-    let dist_dir = Path::new(&manifest_dir).join("dist");
-
-    // Create output directories
-    for dir in [
-        out_content_dir.join("docs"),
-        dist_dir.join("docs"),
-        dist_dir.join("css"),
-        dist_dir.join("images"),
-    ] {
-        if let Err(e) = fs::create_dir_all(&dir) {
-            eprintln!("cargo:warning=failed to create directory {dir:?}: {e}");
-            return;
-        }
-    }
-
-    // Load all partials into a HashMap
-    let mut partials: HashMap<String, String> = HashMap::new();
-    if partials_dir.exists() {
-        if let Ok(entries) = fs::read_dir(&partials_dir) {
-            for entry in entries.flatten() {
-                if entry.file_type().is_ok_and(|ft| ft.is_file()) {
-                    let name = entry.file_name().to_string_lossy().to_string();
-                    if let Ok(contents) = fs::read_to_string(entry.path()) {
-                        partials.insert(name, contents);
-                    } else {
-                        eprintln!("cargo:warning=failed to read partial: {:?}", entry.path());
-                    }
-                }
-            }
-        }
-    }
-
-    let doc_head = match partials.get("doc_head.html") {
-        Some(h) => h.clone(),
-        None => {
-            eprintln!("cargo:warning=missing doc_head.html partial — skipping doc page assembly");
-            return;
-        }
-    };
-    let doc_foot = match partials.get("doc_foot.html") {
-        Some(f) => f.clone(),
-        None => {
-            eprintln!("cargo:warning=missing doc_foot.html partial — skipping doc page assembly");
-            return;
-        }
-    };
-
-    // Process doc pages (content/docs.html + content/docs/*.html)
-    for page_path in collect_doc_pages(&content_dir) {
-        let raw = match fs::read_to_string(&page_path) {
-            Ok(r) => r,
-            Err(e) => {
-                eprintln!("cargo:warning=failed to read {page_path:?}: {e}");
-                continue;
-            }
-        };
-        let assembled = assemble_doc_page(&raw, &doc_head, &doc_foot, &partials);
-        if let Ok(rel) = page_path.strip_prefix(&content_dir) {
-            // Write to OUT_DIR (for include_str in playground/registry blocks)
-            let out_path = out_content_dir.join(rel);
-            if let Some(parent) = out_path.parent() {
-                let _ = fs::create_dir_all(parent);
-            }
-            if let Err(e) = fs::write(&out_path, &assembled) {
-                eprintln!("cargo:warning=failed to write {out_path:?}: {e}");
-            }
-
-            // Write to dist/ (for web block serving)
-            let dist_path = dist_dir.join(rel);
-            if let Some(parent) = dist_path.parent() {
-                let _ = fs::create_dir_all(parent);
-            }
-            if let Err(e) = fs::write(&dist_path, &assembled) {
-                eprintln!("cargo:warning=failed to write {dist_path:?}: {e}");
-            }
-        }
-    }
-
-    // Copy non-doc content pages to both OUT_DIR and dist/.
-    // playground.html ships with the static catch-all (wafer-site/content)
-    // — no dedicated block.
-    for name in &["index.html", "playground.html", "theme.css"] {
-        let src = content_dir.join(name);
-        if src.exists() {
-            // OUT_DIR
-            let _ = fs::copy(&src, out_content_dir.join(name));
-            // dist/ — theme.css goes under css/
-            let dist_dest = if *name == "theme.css" {
-                dist_dir.join("css").join(name)
-            } else {
-                dist_dir.join(name)
-            };
-            let _ = fs::copy(&src, &dist_dest);
-        }
-    }
-
-    // registry.html only to OUT_DIR — wafer-run/registry renders via maud
-    // templates, so the file is unused at runtime but kept for reference.
-    let registry_src = content_dir.join("registry.html");
-    if registry_src.exists() {
-        let _ = fs::copy(&registry_src, out_content_dir.join("registry.html"));
-    }
-
-    // Copy public/ assets to dist/
-    copy_dir_recursive(&public_dir, &dist_dir);
-
-    // Copy content/fonts/ to dist/fonts/
-    let fonts_src = content_dir.join("fonts");
-    if fonts_src.exists() {
-        let fonts_dst = dist_dir.join("fonts");
-        let _ = fs::create_dir_all(&fonts_dst);
-        copy_dir_recursive(&fonts_src, &fonts_dst);
-    }
-
-    // favicon.ico needs to be at the root (HTML references /favicon.ico)
-    let favicon_src = dist_dir.join("images").join("favicon.ico");
-    if favicon_src.exists() {
-        let _ = fs::copy(&favicon_src, dist_dir.join("favicon.ico"));
-    }
-
     println!("cargo:rerun-if-changed=content");
     println!("cargo:rerun-if-changed=public");
+    println!("cargo:rerun-if-changed=examples/slugify/src");
+    println!("cargo:rerun-if-changed=examples/slugify/tests");
+
+    let root = PathBuf::from(env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
+    let content = root.join("content");
+    let example = root.join("examples/slugify");
+    let dist = root.join("dist");
+
+    // Start empty: a page deleted from `content/` must not stay in `dist/`,
+    // which a deploy uploads whole.
+    if dist.exists() {
+        fs::remove_dir_all(&dist).expect("clear dist/");
+    }
+    copy_dir_recursive(&root.join("public"), &dist);
+    write(
+        &dist.join("css/theme.css"),
+        &read(&content.join("theme.css")),
+    );
+
+    // The example's source and fixtures, for the quick start's downloads.
+    let example_out = dist.join("examples/slugify");
+    copy_dir_recursive(&example.join("tests"), &example_out.join("tests"));
+    let source = read(&example.join("src/lib.rs"));
+    write(&example_out.join("lib.rs"), &source);
+
+    let partials: HashMap<String, String> = fs::read_dir(content.join("_partials"))
+        .expect("list content/_partials")
+        .map(|entry| entry.expect("read content/_partials").path())
+        .map(|path| {
+            let name = path.file_name().unwrap().to_string_lossy().to_string();
+            (name, read(&path))
+        })
+        .collect();
+    // Fills the partials every page shares, and the example's source.
+    let fill = |page: &str| {
+        page.replace("{{HEADER}}", &partials["header.html"])
+            .replace("{{FOOTER}}", &partials["footer.html"])
+            .replace("{{SLUGIFY_SOURCE}}", &highlight_ports(&source))
+    };
+
+    for name in ["index.html", "404.html"] {
+        write(&dist.join(name), &fill(&read(&content.join(name))));
+    }
+    for page in collect_doc_pages(&content) {
+        let html = assemble_doc_page(
+            &read(&page),
+            &partials["doc_head.html"],
+            &partials["doc_foot.html"],
+        );
+        let rel = page.strip_prefix(&content).expect("a page of content/");
+        write(&dist.join(rel), &fill(&html));
+    }
+}
+
+fn read(path: &Path) -> String {
+    fs::read_to_string(path).unwrap_or_else(|e| panic!("read {}: {e}", path.display()))
+}
+
+fn write(path: &Path, text: &str) {
+    fs::create_dir_all(path.parent().expect("a file in a folder")).expect("create a dist/ folder");
+    fs::write(path, text).unwrap_or_else(|e| panic!("write {}: {e}", path.display()));
+}
+
+/// Rust source as HTML, its `Input` and `Output` types in the colours the
+/// site gives a block's input and output.
+fn highlight_ports(source: &str) -> String {
+    source
+        .trim_end()
+        .replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace("Input", "<span class=\"in\">Input</span>")
+        .replace("Output", "<span class=\"out\">Output</span>")
 }
 
 /// Recursively copy a directory, preserving structure.
 fn copy_dir_recursive(src: &Path, dst: &Path) {
-    if !src.exists() {
-        return;
-    }
-    let Ok(entries) = fs::read_dir(src) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        let src_path = entry.path();
-        let rel = src_path.strip_prefix(src).unwrap();
-        let dst_path = dst.join(rel);
-        if src_path.is_dir() {
-            let _ = fs::create_dir_all(&dst_path);
-            copy_dir_recursive(&src_path, &dst_path);
+    fs::create_dir_all(dst).expect("create a dist/ folder");
+    for entry in fs::read_dir(src).unwrap_or_else(|e| panic!("list {}: {e}", src.display())) {
+        let path = entry.expect("read a folder entry").path();
+        let target = dst.join(path.file_name().expect("an entry has a name"));
+        if path.is_dir() {
+            copy_dir_recursive(&path, &target);
         } else {
-            if let Some(parent) = dst_path.parent() {
-                let _ = fs::create_dir_all(parent);
-            }
-            let _ = fs::copy(&src_path, &dst_path);
+            fs::copy(&path, &target).unwrap_or_else(|e| panic!("copy {}: {e}", path.display()));
         }
     }
 }
@@ -189,151 +124,30 @@ fn collect_doc_pages(content_dir: &Path) -> Vec<PathBuf> {
     pages
 }
 
-/// Parse front-matter from `<!-- ... -->` comment block.
-/// Returns (metadata map, body after the closing `-->`)
-fn parse_front_matter(raw: &str) -> (HashMap<String, String>, &str) {
-    let mut meta = HashMap::new();
-
-    let start = match raw.find("<!--") {
-        Some(i) => i + 4,
-        None => return (meta, raw),
-    };
-    let end = match raw[start..].find("-->") {
-        Some(i) => start + i,
-        None => return (meta, raw),
-    };
-
-    let front = &raw[start..end];
-    let body = &raw[end + 3..];
-
-    let lines: Vec<&str> = front.lines().collect();
-    let mut i = 0;
-    while i < lines.len() {
-        let line = lines[i].trim();
-        if line.is_empty() {
-            i += 1;
-            continue;
-        }
-
-        if line.starts_with("EXTRA_STYLES_INLINE:") {
-            // Multi-line value terminated by END_EXTRA_STYLES_INLINE
-            let mut value = String::new();
-            i += 1;
-            while i < lines.len() {
-                let l = lines[i];
-                if l.trim() == "END_EXTRA_STYLES_INLINE" {
-                    break;
-                }
-                value.push_str(l);
-                value.push('\n');
-                i += 1;
-            }
-            meta.insert("EXTRA_STYLES_INLINE".to_string(), value);
-        } else if let Some(colon_pos) = line.find(':') {
-            let key = line[..colon_pos].trim().to_string();
-            let value = line[colon_pos + 1..].trim().to_string();
-            meta.insert(key, value);
-        }
-
-        i += 1;
-    }
-
+/// Parse the `KEY: value` lines of the `<!-- ... -->` comment a page opens
+/// with. Returns them and the body after the closing `-->`.
+fn parse_front_matter(raw: &str) -> (HashMap<&str, &str>, &str) {
+    let (front, body) = raw
+        .trim_start()
+        .strip_prefix("<!--")
+        .and_then(|rest| rest.split_once("-->"))
+        .expect("a docs page opens with its front matter");
+    let meta = front
+        .lines()
+        .filter_map(|line| line.split_once(':'))
+        .map(|(key, value)| (key.trim(), value.trim()))
+        .collect();
     (meta, body)
 }
 
-/// Assemble a full HTML page from front-matter metadata + body + partials.
-fn assemble_doc_page(
-    raw: &str,
-    doc_head: &str,
-    doc_foot: &str,
-    partials: &HashMap<String, String>,
-) -> String {
+/// Wrap a docs page in the docs chrome: its `TITLE`, and its sidebar link
+/// (the `ACTIVE` name) marked as the current page.
+fn assemble_doc_page(raw: &str, head: &str, foot: &str) -> String {
     let (meta, body) = parse_front_matter(raw);
-
-    let mut head = doc_head.to_string();
-
-    // {{TITLE}}
-    let title = meta.get("TITLE").cloned().unwrap_or_default();
-    head = head.replace("{{TITLE}}", &title);
-
-    // {{ACTIVE_*}} placeholders
-    let active = meta.get("ACTIVE").cloned().unwrap_or_default();
-    let sidebar_items = [
-        "quick-start",
-        "core-concepts",
-        "creating-a-block",
-        "running-a-block",
-        "wasm-blocks",
-        "cli",
-        "flow-configuration",
-        "built-in-blocks",
-        "services",
-        "http-bridge",
-        "block-capabilities",
-        "api-runtime",
-        "api-services",
-        "api-sdk",
-        "api-types",
-        "registry",
-        "deployment",
-        "waferflow",
-        "waferflow-spec",
-        "waferflow-blocks",
-        "waferflow-examples",
-    ];
-    for item in &sidebar_items {
-        let placeholder = format!("{{{{ACTIVE_{item}}}}}");
-        let replacement = if *item == active {
-            " class=\"active\""
-        } else {
-            ""
-        };
-        head = head.replace(&placeholder, replacement);
-    }
-
-    // {{EXTRA_STYLES}} — combine file-based and inline styles
-    let mut extra_styles = String::new();
-    if let Some(filename) = meta.get("EXTRA_STYLES") {
-        if let Some(contents) = partials.get(filename) {
-            extra_styles.push_str(contents);
-        }
-    }
-    if let Some(inline) = meta.get("EXTRA_STYLES_INLINE") {
-        extra_styles.push_str(inline);
-    }
-    head = head.replace("{{EXTRA_STYLES}}", &extra_styles);
-
-    // {{EXTRA_STYLES_MOBILE}}
-    let mut extra_mobile = String::new();
-    if let Some(filename) = meta.get("EXTRA_STYLES_MOBILE") {
-        if let Some(contents) = partials.get(filename) {
-            extra_mobile.push_str(contents);
-        }
-    }
-    head = head.replace("{{EXTRA_STYLES_MOBILE}}", &extra_mobile);
-
-    // {{AFTER_BODY_OPEN}}
-    let mut after_body = String::new();
-    if let Some(filename) = meta.get("AFTER_BODY_OPEN") {
-        if let Some(contents) = partials.get(filename) {
-            after_body.push_str(contents);
-        }
-    }
-    head = head.replace("{{AFTER_BODY_OPEN}}", &after_body);
-
-    // Build footer with {{BEFORE_BODY_CLOSE}}
-    let mut foot = doc_foot.to_string();
-    let mut before_close = String::new();
-    if let Some(filename) = meta.get("BEFORE_BODY_CLOSE") {
-        if let Some(contents) = partials.get(filename) {
-            before_close.push_str(contents);
-        }
-    }
-    foot = foot.replace("{{BEFORE_BODY_CLOSE}}", &before_close);
-
-    // Assemble: head + body + foot
-    let mut result = head;
-    result.push_str(body);
-    result.push_str(&foot);
-    result
+    let active = format!("data-page=\"{}\"", meta["ACTIVE"]);
+    assert!(head.contains(&active), "no sidebar link has {active}");
+    let head = head
+        .replace("{{TITLE}}", meta["TITLE"])
+        .replace(&active, &format!("{active} aria-current=\"page\""));
+    format!("{head}{body}{foot}")
 }

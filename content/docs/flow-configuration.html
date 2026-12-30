@@ -3,10 +3,10 @@ TITLE: Flow Configuration — wafer.run docs
 ACTIVE: flow-configuration
 -->
 
-<h2>Flow Configuration</h2>
+<h1>Flow Configuration</h1>
 
 <h3>Auto-Discovery</h3>
-<p>Impresspress scans <code>flows/**/*.json</code> under its working directory on startup and loads every file it finds as a flow definition (in builds with WASM block support). No explicit registration is required — drop a <code>.json</code> file anywhere under <code>flows/</code> and it is picked up on the next restart. A file that does not parse or validate is skipped with a warning naming it.</p>
+<p><a href="https://github.com/impresspress/impresspress">Impresspress</a>, an application server built on WAFER, scans <code>flows/**/*.json</code> under its working directory on startup and loads every file it finds as a flow definition (in builds with WASM block support). No explicit registration is required — drop a <code>.json</code> file anywhere under <code>flows/</code> and it is picked up on the next restart. A file that does not parse or validate is skipped with a warning naming it.</p>
 <pre><code>flows/
   api.json
   admin/panel.json

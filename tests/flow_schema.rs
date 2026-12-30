@@ -29,7 +29,6 @@ const FLOW_DOC_PAGES: &[&str] = &[
     "content/docs/waferflow.html",
     "content/docs/waferflow-spec.html",
     "content/docs/waferflow-examples.html",
-    "content/docs/waferflow-blocks.html",
 ];
 
 fn site_path(relative: &str) -> PathBuf {

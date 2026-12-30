@@ -105,11 +105,6 @@ pub fn ok_html(body: &str) -> OutputStream {
     html_response(200, body)
 }
 
-/// 404 Not Found with HTML body.
-pub fn not_found_html(body: &str) -> OutputStream {
-    html_response(404, body)
-}
-
 /// Build a raw-bytes response with an explicit status and header list. Used
 /// by the download endpoint to serve tarball bytes with the right
 /// `content-type` + `cache-control`. Caller passes `(header_name,

@@ -1,0 +1,101 @@
+/* The landing page's connected blocks: a row, or a column on narrow screens. */
+.stage { container-type: inline-size; }
+.chain {
+  /* One unit is 1/72 of the row, and the connected row is 72 units wide. */
+  --u: min(16px, calc(100cqw / 72));
+  --width: calc(var(--u) * 19.25);
+  --height: calc(var(--u) * 14.5);
+  --tab: calc(var(--u) * 1.25);   /* how far a tab sticks out */
+  --half: calc(var(--u) * 2);     /* half the length of a tab's base */
+  --at: calc(var(--u) * 7.25);    /* where its middle is, along the edge */
+  --cut: calc(var(--u) * .6);     /* cut corners */
+  --seam: 3px;
+  --dx: calc(var(--u) * 2.5); --dy: calc(var(--u) * 2);   /* where a loose block rests */
+  /* a piece with a notch in its left edge that a tab fits */
+  --notched: polygon(0 var(--cut), var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)),
+    0 calc(var(--at) + var(--half)), var(--tab) calc(var(--at) + var(--half) * .375), var(--tab) calc(var(--at) - var(--half) * .375), 0 calc(var(--at) - var(--half)));
+  display: flex; align-items: flex-start; position: relative; padding-bottom: var(--dy);
+}
+
+/* --piece is a block and its tab, --result its output */
+.blue { --piece: #c3d4ff; --result: #a3bcfb; }
+.lilac { --piece: #dccbff; --result: #c5abf9; }
+.peach { --piece: #ffd0c2; --result: #ffb19b; }
+
+.block { flex: none; position: relative; width: var(--width); height: var(--height); margin-right: var(--seam); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.face { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--piece); clip-path: var(--notched);
+  padding: var(--u) calc(var(--u) * 1.1) calc(var(--u) * 1.1) calc(var(--tab) + var(--u) * .9); }
+/* the tab overlaps its block a little, so no hairline shows between them */
+.block::after { content: ""; position: absolute; z-index: 2; left: calc(100% - 1px); top: calc(var(--at) - var(--half)); width: var(--tab); height: calc(var(--half) * 2);
+  background: var(--piece); clip-path: polygon(0 0, 100% 31.25%, 100% 68.75%, 0 100%); }
+/* what goes into the first block */
+.entry { flex: none; z-index: 2; width: calc(var(--tab) + var(--u) * 1.25); height: calc(var(--half) * 2); margin: calc(var(--at) - var(--half)) calc(var(--seam) - var(--tab)) 0 0;
+  background: #d3dae4; clip-path: polygon(0 0, calc(100% - var(--tab)) 0, 100% 31.25%, 100% 68.75%, calc(100% - var(--tab)) 100%, 0 100%); }
+
+.head { display: flex; justify-content: space-between; align-items: baseline; gap: .5rem; margin-bottom: auto; }
+.head button { all: unset; font: 700 calc(var(--u) * 1.45)/1.1 var(--sans); letter-spacing: -.01em; cursor: inherit; }
+.head button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.meta { display: grid; text-align: right; font: 500 max(11px, calc(var(--u) * .75))/1.25 var(--sans); }
+
+.port { margin-top: calc(var(--u) * .55); }
+.port .name { display: flex; justify-content: space-between; margin-bottom: .3rem; font: 650 max(12px, calc(var(--u) * .84))/1.2 var(--sans); }
+.port .name i { font: 400 1em/1.2 var(--mono); }
+.slot { display: flex; align-items: center; min-height: calc(var(--u) * 2.7); padding: .15rem calc(var(--u) * .7); border-radius: calc(var(--u) * .45); }
+.input .slot { background: #fff; }
+.output .slot { background: var(--result); }
+.slot:has(.value:empty) { background: #ffffff59; }
+.slot:has(textarea) { cursor: text; }
+.slot:focus-within { outline: 2px solid var(--in); }
+.value { min-width: 0; font: 400 max(12px, calc(var(--u) * .8125))/1.3 var(--mono); overflow-wrap: anywhere; }
+.value span { display: inline-block; max-width: 100%; }
+.slot textarea { display: block; width: 100%; padding: 0; border: 0; outline: 0; background: none; color: inherit; resize: none; field-sizing: content; cursor: text; touch-action: auto; user-select: text; -webkit-user-select: text;
+  font: 600 max(14px, calc(var(--u) * .95))/1.25 var(--sans); }
+
+.block.work .output .slot { animation: lit .36s; }
+.block.fetching .output .slot { animation: lit .6s infinite alternate; }
+@keyframes lit { from { background: #fff; } }
+
+/* what comes out of the last one */
+.tile { flex: none; display: grid; place-items: center; height: var(--height); background: #fff; clip-path: var(--notched); opacity: 0;
+  width: calc(var(--u) * 70.75 - (var(--width) + var(--seam)) * 3 - var(--seam)); }
+.tile.has { opacity: 1; }
+.tile img { display: block; image-rendering: pixelated; translate: calc(var(--tab) * .45) 0; }
+.tile.printing img { animation: print .28s steps(7) both; }
+@keyframes print { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+
+/* loose blocks rest away from where they connect, and lean in under the pointer */
+.block, .tile { transition: translate .26s cubic-bezier(.2, .9, .25, 1.15); translate: var(--px, 0px) var(--py, 0px); }
+.loose { --px: var(--dx); --py: var(--dy); }
+.chain:has(.block.loose:hover):not(.dragging) .loose { --px: calc(var(--dx) * .75); --py: calc(var(--dy) * .75); }
+.dragging .block, .dragging .tile { transition: none; }
+.dragging .block, .block:active { cursor: grabbing; }
+.chain.hint .loose { animation: hint 1.1s cubic-bezier(.4, 0, .2, 1) 2.2s 2; }
+@keyframes hint { 30% { translate: calc(var(--dx) * .55) calc(var(--dy) * .55); } 60%, 100% { translate: var(--dx) var(--dy); } }
+.chain.thud { animation: thud .18s cubic-bezier(.3, 0, .3, 1); }
+@keyframes thud { 35% { translate: -3px 0; } }
+@keyframes thud-down { 35% { translate: 0 -3px; } }
+
+.caption { margin-top: 1.25rem; }
+.caption.failed { font-weight: 600; }
+.chain-note { color: var(--muted); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- narrow: the same pieces, turned to run downward ---------- */
+@container (max-width: 60rem) {
+  .chain { --u: 16px; --tab: 20px; --half: 28px; --dx: 0px; --dy: 26px; flex-direction: column; max-width: 30rem; padding-bottom: 3.25rem;
+    --notched: polygon(0 var(--cut), var(--cut) 0, calc(50% - var(--half)) 0, calc(50% - var(--half) * .375) var(--tab), calc(50% + var(--half) * .375) var(--tab), calc(50% + var(--half)) 0,
+      calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut))); }
+  .chain.thud { animation-name: thud-down; }
+  .block { width: 100%; height: auto; margin: 0 0 var(--seam); touch-action: manipulation; cursor: pointer; }
+  .face { position: static; padding: calc(var(--tab) + 12px) 16px 16px; }
+  .block::after { left: calc(50% - var(--half)); top: calc(100% - 1px); width: calc(var(--half) * 2); height: var(--tab); clip-path: polygon(0 0, 100% 0, 68.75% 100%, 31.25% 100%); }
+  .entry { width: calc(var(--half) * 2); height: calc(var(--tab) + 16px); margin: 0 0 calc(var(--seam) - var(--tab)) calc(50% - var(--half)); clip-path: polygon(0 0, 100% 0, 100% 16px, 68.75% 100%, 31.25% 100%, 0 16px); }
+  .head { margin-bottom: .2rem; }
+  .tile { --side: 200px; width: 100%; height: 0; }
+  .tile.has { height: 216px; }
+  .tile img { translate: 0 10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chain, .chain * { animation: none !important; transition: none !important; }
+}

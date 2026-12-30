@@ -1,6 +1,6 @@
 # wafer-site
 
-The website, docs, playground, and package registry behind [wafer.run](https://wafer.run).
+The website, docs, and package registry API behind [wafer.run](https://wafer.run).
 
 Built on [WAFER](https://github.com/wafer-run/wafer-run) + [impresspress](https://github.com/impresspress/impresspress) — both must be checked out as siblings (path deps in `Cargo.toml`), at the commits `.github/workflows/ci.yml` pins (`WAFER_RUN_REF`, `IMPRESSPRESS_REF`):
 
@@ -86,10 +86,11 @@ On Cloudflare every setting is a row of D1's variables table, and only an admin 
 ## Layout
 
 - `src/lib.rs` — composition: registers blocks for both targets, runs the native binary
-- `src/blocks/registry/` — `wafer-run/registry` block (publish, yank, download, browse, CLI login)
+- `src/blocks/registry/` — `wafer-run/registry` block, the API the `wafer` CLI calls (publish, yank, download, search, login)
 - `src/blocks/content.rs` — serves `dist/` from the storage service each target passes it (local disk natively, R2 on Cloudflare)
 - `src/flows/site.rs` — top-level flow + route table
-- `content/` — landing page, docs, playground HTML; `build.rs` renders these into `dist/`
+- `content/` — landing page and docs HTML; `build.rs` renders these into `dist/`
+- `examples/` — the blocks the landing page connects; the quick start builds `slugify`. After changing one, run `wafer build && wafer test` in its folder and copy `target/block.wasm` to `public/examples/<block>/`
 - `tests/` — Rust integration tests + Playwright end-to-end suites under `tests/e2e/`
 
 ## History

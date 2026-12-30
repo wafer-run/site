@@ -1,0 +1,34 @@
+/* Landing page */
+main > section { max-width: 80rem; margin: 0 auto; padding-inline: var(--edge); }
+main h2 { font-size: clamp(1.6rem, 3vw, 2.25rem); }
+
+.hero { padding-block: 3rem 3.25rem; }
+.hero h1 { font-size: clamp(2.6rem, 6.4vw, 4.25rem); line-height: 1; letter-spacing: -0.03em; font-weight: 700; max-width: 11em; text-wrap: balance; }
+.hero p { font-size: clamp(1.125rem, 1.6vw, 1.35rem); line-height: 1.5; max-width: 34em; margin-top: 1.5rem; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.75rem; margin-top: 2rem; }
+.button { display: inline-block; background: var(--ink); color: #fff; padding: 0.75rem 1.25rem; font-weight: 600; text-decoration: none; }
+.button:hover { background: var(--in); }
+
+.source { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 3rem 4rem; padding-top: clamp(5rem, 10vw, 8rem); }
+.source p { margin-top: 1rem; }
+.source h3 { font-size: 1.25rem; margin-top: 2.5rem; }
+.listing, .terminal, .start pre, .facts pre { background: #fff; border: 1px solid var(--silicon); padding: 1.25rem; }
+.terminal { margin-top: 1.25rem; }
+.source > div { align-self: start; position: sticky; top: 2rem; }
+
+.facts { padding-top: clamp(5rem, 10vw, 8rem); }
+.facts dl { margin-top: 2rem; border-bottom: 1px solid var(--silicon); }
+.facts dl > div { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 0.5rem 4rem; padding-block: 1.75rem; border-top: 1px solid var(--silicon); }
+.facts dt { font-size: 1.35rem; font-weight: 650; line-height: 1.3; }
+.facts pre { margin-top: 1.25rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.proof, .start { padding-top: clamp(4rem, 8vw, 6rem); }
+.proof p { font-size: 1.25rem; max-width: 38em; margin-top: 1rem; }
+.start { padding-bottom: 4rem; }
+.start p { margin-top: 0.75rem; }
+.start pre { margin: 1.5rem 0; max-width: 48rem; }
+
+@media (max-width: 60rem) {
+    .source, .facts dl > div { grid-template-columns: minmax(0, 1fr); }
+    .source > div { position: static; }
+}

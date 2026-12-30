@@ -1,5 +1,5 @@
-//! `wafer-site/content` — serves the site's static content (docs, landing
-//! page, playground HTML) from a [`StorageService`] passed in at register
+//! `wafer-site/content` — serves the site's static content (landing page,
+//! docs, example block) from a [`StorageService`] passed in at register
 //! time. Native consumers wire a [`LocalStorageService`] rooted at
 //! `<repo>/dist/` (folder = `""`); cloudflare consumers wire the R2-backed
 //! `StorageService` from `impresspress-cloudflare` (folder = `"dist"` since
@@ -18,6 +18,7 @@
 
 use std::{path::Path, sync::Arc};
 
+use wafer_block::meta::{META_RESP_HEADER_PREFIX, META_RESP_STATUS};
 use wafer_core::interfaces::storage::service::StorageService;
 use wafer_run::{
     Block, BlockCategory, BlockInfo, Context, ErrorCode, InputStream, InstanceMode, LifecycleEvent,
@@ -27,6 +28,24 @@ use wafer_run::{
 /// Site content block name. Site-local (not an upstream block) so the
 /// `{org}/{name}` convention doesn't collide with anything published.
 pub const NAME: &str = "wafer-site/content";
+
+/// Pages the site no longer has, and the page that answers for each now.
+const MOVED: &[(&str, &str)] = &[
+    ("/playground", "/"),
+    ("/registry", "/docs/cli"),
+    ("/docs/quick-start", "/docs"),
+    ("/docs/core-concepts", "/docs/creating-a-block"),
+    ("/docs/wasm-blocks", "/docs/creating-a-block"),
+    ("/docs/waferflow-blocks", "/docs/creating-a-block"),
+    ("/docs/services", "/docs/built-in-blocks"),
+    ("/docs/deployment", "/docs/running-a-block"),
+    ("/docs/registry", "/docs/cli"),
+    ("/docs/api-reference", "/docs/creating-a-block"),
+    ("/docs/api-runtime", "/docs/running-a-block"),
+    ("/docs/api-sdk", "/docs/creating-a-block"),
+    ("/docs/api-services", "/docs/built-in-blocks"),
+    ("/docs/api-types", "/docs/creating-a-block"),
+];
 
 /// Block serving `<service-root>/<folder>/**` as static files.
 pub struct ContentBlock {
@@ -60,6 +79,9 @@ impl ContentBlock {
         {
             return not_found();
         }
+        if let Some((_, to)) = MOVED.iter().find(|(from, _)| *from == clean) {
+            return redirect(to);
+        }
         let key = clean.trim_start_matches('/');
 
         // Try exact key → key.html → key/index.html. Mirrors the lookup order
@@ -77,11 +99,31 @@ impl ContentBlock {
                             Ok((data, info)) => {
                                 respond(data, content_type(&idx_key, &info.content_type))
                             }
-                            Err(_) => not_found(),
+                            Err(_) => self.missing_page().await,
                         }
                     }
                 }
             }
+            Err(_) => not_found(),
+        }
+    }
+
+    /// The 404 page, for a path that would name a page (no file extension).
+    async fn missing_page(&self) -> OutputStream {
+        match self.service.get(&self.folder, "404.html").await {
+            Ok((data, _)) => OutputStream::respond_with_meta(
+                data,
+                vec![
+                    MetaEntry {
+                        key: META_RESP_STATUS.to_string(),
+                        value: "404".to_string(),
+                    },
+                    MetaEntry {
+                        key: META_RESP_CONTENT_TYPE.to_string(),
+                        value: "text/html; charset=utf-8".to_string(),
+                    },
+                ],
+            ),
             Err(_) => not_found(),
         }
     }
@@ -192,6 +234,23 @@ fn respond(data: Vec<u8>, ct: String) -> OutputStream {
             key: META_RESP_CONTENT_TYPE.to_string(),
             value: ct,
         }],
+    )
+}
+
+/// A temporary redirect: a page in [`MOVED`] may come back.
+fn redirect(to: &str) -> OutputStream {
+    OutputStream::respond_with_meta(
+        Vec::new(),
+        vec![
+            MetaEntry {
+                key: META_RESP_STATUS.to_string(),
+                value: "302".to_string(),
+            },
+            MetaEntry {
+                key: format!("{META_RESP_HEADER_PREFIX}location"),
+                value: to.to_string(),
+            },
+        ],
     )
 }
 

@@ -114,17 +114,17 @@ pub fn register_post_build_for_site(
         serde_json::json!({ "allow_anonymous": true }),
     );
 
-    // CSP override: chrome (`<sa-header>` / `<sa-footer>`) loads from
-    // `https://site-kit.suppers.ai/dist/...`; Cloudflare Web Analytics
-    // injects `https://static.cloudflareinsights.com/beacon.min.js`
-    // after the response leaves the worker. Default CSP only allows
-    // `'self'`; extend script-src and style-src accordingly.
+    // CSP override: the landing page compiles its example block's wasm
+    // (`'wasm-unsafe-eval'`, which allows WebAssembly and not `eval`), and
+    // Cloudflare Web Analytics injects
+    // `https://static.cloudflareinsights.com/beacon.min.js` after the
+    // response leaves the worker. The default CSP allows neither.
     wafer.add_block_config(
         "wafer-run/security-headers",
         serde_json::json!({
             "csp": "default-src 'self'; \
-                    script-src 'self' 'unsafe-inline' https://site-kit.suppers.ai https://static.cloudflareinsights.com; \
-                    style-src 'self' 'unsafe-inline' https://site-kit.suppers.ai; \
+                    script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; \
+                    style-src 'self' 'unsafe-inline'; \
                     img-src 'self' data: blob: https:; \
                     font-src 'self' https:; \
                     connect-src 'self'; \

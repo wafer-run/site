@@ -38,13 +38,15 @@ pub fn routes() -> serde_json::Value {
         { "path": "/_inspector/**", "block": "wafer-run/inspector" },
         { "path": "/_inspector",    "block": "wafer-run/inspector" },
 
-        // Package registry — `wafer-run/registry` (publish, yank, download,
-        // browse, CLI login), reached through `impresspress/router` so its
-        // requests get impresspress's pipeline (the CSRF origin policy, the
-        // audit log). The router's route to the block is registered in
+        // Package registry — `wafer-run/registry`, the API the `wafer` CLI
+        // calls (publish, yank, download, search, login), reached through
+        // `impresspress/router` so its requests get impresspress's pipeline
+        // (the CSRF origin policy, the audit log). The router's route to the block is registered in
         // `crate::register_blocks_for_site`.
+        // It has no page of its own: the content block redirects `/registry`.
+        { "path": "/registry",    "block": "wafer-site/content" },
+        { "path": "/registry/",   "block": "wafer-site/content" },
         { "path": "/registry/**", "block": "impresspress/router" },
-        { "path": "/registry",    "block": "impresspress/router" },
 
         // Health endpoint. 200 when every block's required `ConfigVar`s
         // have a value or a default, the config source answered for each,
@@ -61,7 +63,7 @@ pub fn routes() -> serde_json::Value {
         { "path": "/openapi.json",           "block": "impresspress/router" },
         { "path": "/.well-known/agent.json", "block": "impresspress/router" },
 
-        // Landing page + docs + playground + everything else served from
+        // Landing page + docs + everything else served from
         // `$CARGO_MANIFEST_DIR/dist`.
         { "path": "/**", "block": "wafer-site/content" }
     ])

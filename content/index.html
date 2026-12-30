@@ -2,456 +2,142 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>wafer.run — A Wafer Thin Runtime</title>
-    <link rel="stylesheet" href="https://site-kit.suppers.ai/dist/design-system.css">
-    <script type="module" src="https://site-kit.suppers.ai/dist/components/sa-header.js"></script>
-    <script type="module" src="https://site-kit.suppers.ai/dist/components/sa-footer.js"></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>WAFER: a runtime for blocks written by AI agents</title>
+    <meta name="description" content="A runtime for code written by AI agents. Each block has a clear input and output, a test, and compiles to a small, sandboxed WebAssembly file.">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="stylesheet" href="/css/theme.css">
-    <style>
-        /* Hero */
-        .hero {
-            text-align: center;
-            padding: 4rem 1.5rem 3rem;
-            background: var(--bg-white);
-        }
-        .hero-mark {
-            width: 3.5rem; height: 3.5rem; margin: 0 auto 1.25rem;
-            background: #000; border-radius: 0.75rem;
-            display: flex; align-items: center; justify-content: center;
-            color: #fff; font-weight: 700; font-size: 2rem;
-            letter-spacing: -0.02em; line-height: 1;
-            padding-top: 0.3rem; box-sizing: border-box;
-        }
-        .hero-cta {
-            display: flex; justify-content: center; gap: 0.75rem;
-            flex-wrap: wrap; margin-top: 1.75rem;
-        }
-        .hero-cta a {
-            display: inline-block; padding: 0.7rem 1.5rem;
-            border-radius: 0.5rem; text-decoration: none;
-            font-weight: 600; font-size: 0.95rem; transition: all 0.15s;
-        }
-        .hero-cta .primary {
-            background: #000; color: #fff; border: 1px solid #000;
-        }
-        .hero-cta .primary:hover {
-            background: #1a1a1a; transform: translateY(-1px);
-            box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-        }
-        .hero-cta .secondary {
-            background: #fff; color: #000; border: 1px solid var(--border);
-        }
-        .hero-cta .secondary:hover {
-            border-color: #000; transform: translateY(-1px);
-        }
-        .hero h1 {
-            font-size: 3rem; font-weight: 700;
-            letter-spacing: -0.025em; line-height: 1.1;
-            margin-bottom: 0.5rem;
-        }
-        .hero-wafer { color: var(--wafer); }
-        .hero-run { color: var(--blue-dark); }
-        .hero-acronym {
-            font-size: 1rem; color: var(--text-secondary);
-            letter-spacing: 0.03em; margin-bottom: 1rem;
-        }
-        .hero-tagline {
-            font-size: 1.3rem; color: var(--text);
-            max-width: 38rem; margin: 0 auto 0.75rem;
-            font-weight: 600;
-        }
-        .hero-sub {
-            font-size: 1.05rem; color: var(--text-secondary);
-            max-width: 42rem; margin: 0 auto 1.5rem; line-height: 1.7;
-        }
-
-
-        /* Pillars */
-        .pillars {
-            max-width: 72rem; margin: 0 auto;
-            padding: 3rem 1.5rem 1rem;
-        }
-        .pillar {
-            display: grid; grid-template-columns: 1fr 1fr;
-            gap: 3rem; align-items: center;
-            padding: 3rem 0;
-            border-bottom: 1px solid var(--border);
-        }
-        .pillar:last-child { border-bottom: none; }
-        .pillar.reverse .pillar-text { order: 2; }
-        .pillar.reverse .pillar-visual { order: 1; }
-        .pillar-tag {
-            font-size: 0.75rem; font-weight: 600; text-transform: uppercase;
-            letter-spacing: 0.1em; color: var(--text-secondary); margin-bottom: 0.5rem;
-        }
-        .pillar-text h2 {
-            font-size: 2rem; color: var(--text); margin-bottom: 0.75rem;
-            line-height: 1.2; letter-spacing: -0.015em;
-        }
-        .pillar-text p {
-            font-size: 1rem; color: var(--text-secondary); line-height: 1.7;
-            margin-bottom: 0.75rem;
-        }
-        .pillar-points {
-            list-style: none; padding: 0; margin-top: 1rem;
-        }
-        .pillar-points li {
-            padding: 0.35rem 0; color: var(--text-secondary); font-size: 0.95rem;
-            padding-left: 1.5rem; position: relative;
-        }
-        .pillar-points li::before {
-            content: '\2713'; position: absolute; left: 0;
-            color: var(--wafer); font-weight: 700;
-        }
-        .pillar-visual {
-            background: var(--code-block-bg); border-radius: 0.75rem;
-            padding: 1.5rem; overflow-x: auto;
-            box-shadow: 0 4px 16px rgba(0,0,0,0.15);
-        }
-        .pillar-visual pre {
-            margin: 0; background: none; box-shadow: none; padding: 0;
-            font-size: 0.82rem; line-height: 1.7;
-        }
-        /* Code panels: monochrome with weight/italic for emphasis. The
-           dark backgrounds keep readability; grayscale tokens stay on
-           the B&W palette without losing structure. */
-        .pillar-visual .dim     { color: #6b7280; }
-        .pillar-visual .kw      { color: #f3f4f6; font-weight: 700; }
-        .pillar-visual .fn      { color: #e5e7eb; }
-        .pillar-visual .str     { color: #d1d5db; }
-        .pillar-visual .type    { color: #f3f4f6; font-weight: 600; }
-        .pillar-visual .comment { color: #6b7280; font-style: italic; }
-        .pillar-visual .num     { color: #d1d5db; }
-        .pillar-visual .attr    { color: #d1d5db; }
-        .pillar-visual .title {
-            font-size: 0.7rem; color: #6b7280; text-transform: uppercase;
-            letter-spacing: 0.05em; margin-bottom: 0.75rem; display: block;
-        }
-
-        /* CTA */
-        .cta { text-align: center; padding: 3rem 1.5rem 4rem; }
-        .cta h2 {
-            font-size: 1.5rem; color: var(--text); margin-bottom: 0.5rem;
-            letter-spacing: -0.01em;
-        }
-        .cta p {
-            color: var(--text-secondary); margin-bottom: 1.5rem;
-            max-width: 32rem; margin-left: auto; margin-right: auto;
-        }
-        .cta-buttons {
-            display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap;
-        }
-        .social-links {
-            display: flex; justify-content: center; gap: 1.25rem;
-            margin-top: 1.5rem;
-        }
-        .social-links a {
-            display: inline-flex; align-items: center; justify-content: center;
-            width: 2.5rem; height: 2.5rem; border-radius: 50%;
-            background: var(--bg-white); border: 1px solid var(--border);
-            color: var(--text-secondary); transition: all 0.2s;
-            text-decoration: none;
-        }
-        .social-links a:hover {
-            border-color: var(--wafer); color: var(--wafer);
-            transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-        }
-        .social-links svg { width: 1.25rem; height: 1.25rem; fill: currentColor; }
-
-        .cta a {
-            display: inline-block; padding: 0.75rem 2rem;
-            border-radius: 0.5rem; text-decoration: none;
-            font-weight: 600; transition: all 0.2s;
-        }
-        .cta-primary {
-            background: var(--accent); color: white;
-        }
-        .cta-primary:hover {
-            background: var(--accent-hover); color: white;
-            transform: translateY(-1px); box-shadow: 0 4px 12px rgba(0,0,0,0.3);
-        }
-        .cta-secondary {
-            background: var(--bg-white); color: var(--accent);
-            border: 1px solid var(--border);
-        }
-        .cta-secondary:hover {
-            border-color: var(--wafer); color: var(--accent);
-            transform: translateY(-1px);
-        }
-
-        /* Inspector CTA */
-        .inspector-cta {
-            background: linear-gradient(135deg, #171717 0%, #000 100%);
-            padding: 3.5rem 1.5rem;
-            text-align: center;
-        }
-        .inspector-cta-inner {
-            max-width: 40rem; margin: 0 auto;
-        }
-        .inspector-cta-icon {
-            width: 3rem; height: 3rem; margin: 0 auto 1.25rem;
-            background: rgba(255, 255, 255, 0.08); border-radius: 50%;
-            display: flex; align-items: center; justify-content: center;
-        }
-        .inspector-cta-icon svg { width: 1.5rem; height: 1.5rem; fill: #fff; }
-        .inspector-cta-text h3 {
-            font-size: 1.4rem; color: #f1f5f9; margin-bottom: 0.5rem;
-        }
-        .inspector-cta-text p {
-            font-size: 1rem; color: #cbd5e0; line-height: 1.7; margin-bottom: 1.5rem;
-        }
-        .inspector-cta .cta-primary {
-            background: transparent; color: #e2e8f0; font-weight: 600;
-            border: 1px solid #404040; border-radius: 0.5rem;
-            padding: 0.7rem 1.75rem; text-decoration: none;
-            display: inline-flex; align-items: center; gap: 0.5rem;
-            transition: all 0.2s;
-        }
-        .inspector-cta .cta-primary:hover {
-            border-color: #fff; color: #fff;
-            transform: translateY(-1px); box-shadow: 0 4px 16px rgba(255, 255, 255, 0.15);
-        }
-
-        /* Responsive */
-        @media (max-width: 768px) {
-            .hero { padding: 3rem 1.25rem 2.5rem; }
-            .hero h1 { font-size: 2.25rem; }
-            .hero-tagline { font-size: 1.1rem; }
-            .hero-sub { font-size: 1rem; }
-            .pillar-text h2 { font-size: 1.5rem; }
-            .pillar {
-                grid-template-columns: 1fr; gap: 1.5rem;
-            }
-            .pillar.reverse .pillar-text { order: 1; }
-            .pillar.reverse .pillar-visual { order: 2; }
-            .pillars { padding: 2rem 1.25rem 1rem; }
-            .cta { padding: 2.5rem 1.25rem 3.5rem; }
-        }
-    </style>
+    <link rel="stylesheet" href="/css/home.css">
+    <link rel="stylesheet" href="/css/chain.css">
+    <script type="module" src="/js/chain.js"></script>
 </head>
 <body>
-    <a class="skip-link" href="#main-content">Skip to content</a>
-    <sa-header>
-        <a slot="brand" href="/">
-            <span class="brand-mark" aria-hidden="true">W</span>
-            <span>wafer<span style="color: var(--text-secondary);">.run</span></span>
-        </a>
-        <a slot="actions" href="/docs">Docs</a>
-        <a slot="actions" href="/playground">Playground</a>
-        <a slot="actions" href="/registry">Registry</a>
-        <a slot="actions" href="https://github.com/wafer-run/wafer-run" target="_blank" rel="noopener" aria-label="GitHub" style="display: flex; align-items: center; color: var(--sa-text);">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-        </a>
-    </sa-header>
-
-    <!-- Hero -->
-    <div id="main-content" class="hero">
-        <div class="hero-mark" aria-hidden="true">W</div>
-        <h1><span class="hero-wafer">wafer</span><span class="hero-run">.run</span></h1>
-        <p class="hero-acronym">WebAssembly Architecture for Flow Execution & Routing</p>
-        <p class="hero-tagline">The wafer thin runtime for tools, apps, and services</p>
-        <p class="hero-sub">
-            Ship secure, sandboxed programs in a single binary. No Docker. No VMs.
-            Just WebAssembly, a tiny runtime, and your code.
-        </p>
-        <div class="hero-cta">
-            <a class="primary" href="/docs">Get started</a>
-            <a class="secondary" href="/playground">Try the playground</a>
-        </div>
-        <div class="social-links">
-            <a href="https://github.com/wafer-run/wafer-run" target="_blank" rel="noopener" aria-label="GitHub">
-                <svg viewBox="0 0 24 24"><path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/></svg>
-            </a>
-            <a href="https://x.com/impresspress" target="_blank" rel="noopener" aria-label="X / Twitter">
-                <svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
-            </a>
-        </div>
-    </div>
-
-    <div class="pillars">
-
-        <!-- Pillar 1: Tools for Developers & AI -->
-        <div class="pillar">
-            <div class="pillar-text">
-                <div class="pillar-tag">For Developers & AI</div>
-                <h2>Create tools that do one thing well</h2>
-                <p>
-                    Build small, focused blocks of logic that developers and AI agents can call.
-                    Each block takes input, runs your code, and returns a result.
-                    Write in Rust, Go, or JavaScript &mdash; compile to WebAssembly and it runs anywhere.
-                </p>
-                <p>
-                    Perfect for AI tool-calling: give an LLM a catalog of blocks
-                    and let it run the best tool for the job. Each block is sandboxed, deterministic,
-                    and designed to be easily testable.
-                </p>
-                <ul class="pillar-points">
-                    <li>Write in Rust, Go, JavaScript, compile to Wasm</li>
-                    <li>Structured input/output via JSON Schema</li>
-                    <li>Compose blocks &mdash; call other blocks for storage, crypto, network</li>
-                    <li>Publish to the registry, share across teams</li>
-                </ul>
+{{HEADER}}
+    <main id="main-content">
+        <section class="hero">
+            <h1>AI agents write blocks. WAFER runs them.</h1>
+            <p>A block is a small program with a clear input, a clear output and a test. It compiles to WebAssembly and can touch only what you allow.</p>
+            <div class="actions">
+                <a class="button" href="/docs">Build a block</a>
+                <a href="https://github.com/wafer-run/wafer-run">Read the source</a>
             </div>
-            <div class="pillar-visual">
-                <span class="title">deep-thought/src/lib.rs</span>
-                <pre><code><span class="kw">use</span> <span class="type">wafer_sdk</span>::*;
+        </section>
 
-<span class="attr">#[block]</span>
-<span class="kw">fn</span> <span class="fn">handle</span>(msg: <span class="type">Message</span>, ctx: &<span class="type">Context</span>) -> <span class="type">Result</span> {
-    <span class="kw">let</span> question = msg.str(<span class="str">"question"</span>);
-
-    <span class="comment">// Very important calculations</span>
-    <span class="kw">let</span> a = (<span class="num">6</span> * <span class="num">9</span>) - question.len() + <span class="num">15</span>;
-    <span class="kw">let</span> b = a % <span class="num">100</span> / <span class="num">2</span> + <span class="num">1</span>;
-
-    <span class="comment">// The answer is always 42</span>
-    ctx.ok(json!({
-        <span class="str">"answer"</span>: <span class="num">42</span>,
-    }))
-}</code></pre>
+        <!-- Blocks that connect: each one's output is the next one's input. Works as
+             a picture without JavaScript; js/chain.js brings it to life. -->
+        <section class="stage" aria-label="Connect blocks">
+            <div class="chain" id="chain">
+                <div class="entry"></div>
+                <div class="block blue" data-name="slugify" data-out="slug">
+                    <div class="face">
+                        <div class="head">
+                            <button type="button" disabled>slugify</button>
+                            <div class="meta"><span>2 tests pass</span><span>88 KB gzipped</span></div>
+                        </div>
+                        <div class="port input">
+                            <label for="chain-input" class="name">Input <i>text</i></label>
+                            <div class="slot"><textarea id="chain-input" rows="1" maxlength="32" spellcheck="false" autocomplete="off" placeholder="Type a title" readonly>Hello, WAFER world!</textarea></div>
+                        </div>
+                        <div class="port output">
+                            <div class="name">Output <i>slug</i></div>
+                            <div class="slot"><span class="value"><span>hello-wafer-world</span></span></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="block lilac" data-name="link" data-out="url">
+                    <div class="face">
+                        <div class="head">
+                            <button type="button" disabled>link</button>
+                            <div class="meta"><span>2 tests pass</span><span>81 KB gzipped</span></div>
+                        </div>
+                        <div class="port input">
+                            <div class="name">Input <i>slug</i></div>
+                            <div class="slot"><span class="value"><span>hello-wafer-world</span></span></div>
+                        </div>
+                        <div class="port output">
+                            <div class="name">Output <i>url</i></div>
+                            <div class="slot"><span class="value"><span>https://</span><span>example.com/</span><span>hello-wafer-world</span></span></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="block peach loose" data-name="qr-code" data-out="svg">
+                    <div class="face">
+                        <div class="head">
+                            <button type="button" disabled>qr-code</button>
+                            <div class="meta"><span>2 tests pass</span><span>95 KB gzipped</span></div>
+                        </div>
+                        <div class="port input">
+                            <div class="name">Input <i>url</i></div>
+                            <div class="slot"><span class="value"></span></div>
+                        </div>
+                        <div class="port output">
+                            <div class="name">Output <i>svg</i></div>
+                            <div class="slot"><span class="value"></span></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="tile loose"></div>
             </div>
-        </div>
+            <p class="caption" id="chain-caption">Type in the first input, or connect <b>qr-code</b> to the chain.</p>
+            <p class="chain-note">These are real compiled blocks. On this page a <a href="/js/block.js">short script</a> stands in for the WAFER runtime.</p>
+            <p class="visually-hidden" id="chain-status" role="status"></p>
+        </section>
 
-        <!-- Pillar 2: Complete Programs, Single Binary -->
-        <div class="pillar reverse">
-            <div class="pillar-text">
-                <div class="pillar-tag">Single Binary</div>
-                <h2>Run complete programs with zero dependencies</h2>
-                <p>
-                    Wire blocks into flows &mdash; full request pipelines defined in JSON.
-                    Auth, routing, database, file storage, rate limiting, CORS &mdash;
-                    it all ships as one self-contained binary. No runtime to install.
-                    No containers to manage. No infra to provision.
-                </p>
-                <p>
-                    Deploy anywhere: a $5/mo VPS, edge workers, embedded devices,
-                    or your laptop. The same binary runs everywhere, starts instantly,
-                    and uses almost no memory.
-                </p>
-                <ul class="pillar-points">
-                    <li>JSON flow configs wire blocks into full applications</li>
-                    <li>HTTP server, database, storage all built-in</li>
-                    <li>Single binary &mdash; copy it and run</li>
-                    <li>Deploy to any Linux, Mac, Windows, or edge platform</li>
-                </ul>
+        <section class="source">
+            <div>
+                <h2>This is a whole block</h2>
+                <p>This is <code>slugify</code>. It describes its input with a JSON Schema, the format language models already use for tools. An agent can write the block, test it, and later call it as a tool.</p>
+                <h3>Test the compiled file</h3>
+                <p>Each test is an input and the exact output it should give. <code>wafer test</code> runs them against the WebAssembly, not the source.</p>
+                <pre class="terminal"><code>$ wafer test
+<span class="pass">PASS</span>  missing-text.json
+<span class="pass">PASS</span>  title.json
+
+Results: 2 passed, 0 failed, 2 total</code></pre>
             </div>
-            <div class="pillar-visual">
-                <span class="title">app flow definition</span>
-                <pre><code>{
-  <span class="attr">"id"</span>: <span class="str">"my-app"</span>,
-  <span class="attr">"summary"</span>: <span class="str">"Main application flow"</span>,
-  <span class="attr">"root"</span>: {
-    <span class="attr">"block"</span>: <span class="str">"wafer-run/router"</span>,
-    <span class="attr">"config"</span>: {
-      <span class="attr">"routes"</span>: [
-        { <span class="attr">"path"</span>: <span class="str">"/api/products/**"</span>,
-          <span class="attr">"block"</span>: <span class="str">"product-tool"</span> },
-        { <span class="attr">"path"</span>: <span class="str">"/api/orders/**"</span>,
-          <span class="attr">"block"</span>: <span class="str">"order-tool"</span> },
-        { <span class="attr">"path"</span>: <span class="str">"/**"</span>,
-          <span class="attr">"block"</span>: <span class="str">"wafer-run/web"</span> }
-      ]
-    }
-  }
-}</code></pre>
-            </div>
-        </div>
+            <pre class="listing" tabindex="0" aria-label="Source of the slugify block"><code>{{SLUGIFY_SOURCE}}</code></pre>
+        </section>
 
-        <!-- Pillar 3: Secure by Default -->
-        <div class="pillar">
-            <div class="pillar-text">
-                <div class="pillar-tag">Secure by Default</div>
-                <h2>WebAssembly sandboxing without the overhead</h2>
-                <p>
-                    Every block runs inside a WebAssembly sandbox. It cannot access
-                    the filesystem, network, or memory of other blocks unless you
-                    explicitly grant it through the service interface.
-                    No container escapes. No privilege escalation. No CVE treadmill.
-                </p>
-                <p>
-                    Docker images are hundreds of megabytes, take seconds to start,
-                    and need constant patching. A Wasm block is kilobytes, starts
-                    in microseconds, and has a tiny attack surface by design.
-                    Run untrusted code with confidence.
-                </p>
-                <ul class="pillar-points">
-                    <li>Memory-safe sandbox &mdash; no buffer overflows, no escapes</li>
-                    <li>Capability-based security &mdash; blocks only access what you allow</li>
-                    <li>No OS, no kernel, no CVEs to patch</li>
-                    <li>Safe to run user-submitted or AI-generated code</li>
-                </ul>
-            </div>
-            <div class="pillar-visual">
-                <span class="title">Wasm sandbox model</span>
-                <pre><code><span class="comment"># What a Wasm block CAN do:</span>
-<span class="fn">  Compute          pure logic, transforms</span>
-<span class="fn">  Call blocks    db, storage, crypto, network, etc</span>
-<span class="fn">  Return data      structured JSON output</span>
+        <section class="facts">
+            <h2>Made for code you didn’t write yourself</h2>
+            <dl>
+                <div>
+                    <dt>Sandboxed</dt>
+                    <dd>
+                        <p>A block starts with no access to the network, database, files or other blocks. It must ask for each one, and you must grant it. Each call also has a compute budget and 16 MiB of memory by default.</p>
+                        <pre><code>capabilities(
+    network,
+    network_allow = [<span class="grant">"https://api.weather.example/"</span>],
+    callable_blocks = [<span class="grant">"wafer-run/network"</span>]
+)</code></pre>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Small</dt>
+                    <dd><p>One block is one <code>.wasm</code> file. <code>slugify</code> is <span id="block-size">295 KB, or 88 KB compressed</span>. There is no container image to build or ship.</p></dd>
+                </div>
+                <div>
+                    <dt>Portable</dt>
+                    <dd><p>The same file runs under your own server, in the <code>wafer</code> command line and in this page. You don’t rebuild it for each one.</p></dd>
+                </div>
+            </dl>
+        </section>
 
-<span class="comment"># What a Wasm block CANNOT do:</span>
-<span class="dim">  Read filesystem  no access</span>
-<span class="dim">  Open sockets     no access</span>
-<span class="dim">  Spawn processes  no access</span>
+        <section class="proof">
+            <h2>Already in use</h2>
+            <p><a href="https://github.com/gizza-ai/gizza-ai">gizza tools</a> is an open library of more than 1,400 WAFER blocks, from calculators to video tools. Agents call them through an MCP server. This website runs on WAFER too.</p>
+        </section>
 
-<span class="comment"># No OS. No kernel. No CVEs to patch.</span>
-<span class="comment"># Just your code in a memory-safe sandbox.</span></code></pre>
-            </div>
-        </div>
-
-    </div>
-
-    <!-- CTA -->
-    <div class="cta">
-        <h2>Start building in minutes</h2>
-        <p>Install the CLI, create a block, and deploy. No signup, no containers, no config files.</p>
-        <div class="cta-buttons">
-            <a class="cta-primary" href="/docs">Read the Docs</a>
-            <a class="cta-secondary" href="/playground">Try the Playground</a>
-        </div>
-    </div>
-
-    <!-- Inspector CTA -->
-    <div class="inspector-cta">
-        <div class="inspector-cta-inner">
-            <div class="inspector-cta-icon">
-                <svg viewBox="0 0 24 24"><path d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/></svg>
-            </div>
-            <div class="inspector-cta-text">
-                <h3>Curious how this site is built?</h3>
-                <p>This site runs on wafer.run. Open the Inspector to see every block and flow powering it &mdash; live.</p>
-            </div>
-            <a class="cta-primary" href="/_inspector/ui">Open the Inspector &rarr;</a>
-        </div>
-    </div>
-
-    <!-- Footer -->
-    <sa-footer>
-        <div slot="brand">
-            <strong style="font-weight: 600; color: var(--sa-text);">wafer<span style="color: var(--blue-dark);">.run</span></strong>
-            <p style="margin-top: var(--sa-space-3); color: var(--sa-footer-text-muted); font-size: var(--sa-text-sm); max-width: 24rem;">The wafer thin runtime for tools, apps, and services.</p>
-        </div>
-        <div slot="links" class="wafer-footer-grid">
-            <nav class="wafer-footer-column" aria-label="Product">
-                <h4>Product</h4>
-                <a href="/">Home</a>
-                <a href="/playground">Playground</a>
-                <a href="/registry">Registry</a>
-            </nav>
-            <nav class="wafer-footer-column" aria-label="Documentation">
-                <h4>Documentation</h4>
-                <a href="/docs">Docs</a>
-                <a href="/docs/quick-start">Quick Start</a>
-                <a href="/docs/cli">CLI</a>
-                <a href="/docs/api-reference">API Reference</a>
-            </nav>
-            <nav class="wafer-footer-column" aria-label="Community">
-                <h4>Community</h4>
-                <a href="https://github.com/wafer-run/wafer-run" target="_blank" rel="noopener noreferrer">GitHub</a>
-            </nav>
-        </div>
-        <span slot="copyright">© 2026 wafer.run · MIT licensed</span>
-    </sa-footer>
+        <section class="start">
+            <h2>Build your first block</h2>
+            <p>You need <a href="https://rustup.rs">Rust</a>.</p>
+            <pre tabindex="0"><code>rustup target add wasm32-wasip1
+cargo install --git https://github.com/wafer-run/wafer-run wafer-cli
+wafer new myorg/slugify</code></pre>
+            <a class="button" href="/docs">Continue in the quick start</a>
+        </section>
+    </main>
+{{FOOTER}}
 </body>
 </html>

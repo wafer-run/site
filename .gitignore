@@ -3,7 +3,7 @@
 
 # Rust build artifacts. Cargo.lock is committed: the site is a deployed
 # binary/Worker, and CI builds `--locked`.
-/target/
+target/
 
 # Node
 node_modules/

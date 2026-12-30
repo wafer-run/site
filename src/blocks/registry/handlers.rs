@@ -88,12 +88,7 @@ impl Block for RegistryBlock {
         // Route dispatcher: match on (action, path) and delegate to handlers.
         // Order matters: more specific patterns come before general ones.
         match (action, path) {
-            // Browse endpoints.
-            ("retrieve", "/registry") | ("retrieve", "/registry/") => {
-                routes::browse::index(ctx, &msg).await
-            }
-            ("retrieve", "/registry/search") => routes::browse::search(ctx, &msg).await,
-            // Package detail must come before the generic /registry/* catch.
+            ("retrieve", "/registry/search") => routes::search::get(ctx, &msg).await,
             ("retrieve", p) if p.starts_with("/registry/api/packages/") => {
                 routes::packages::get(ctx, &msg).await
             }
@@ -101,10 +96,6 @@ impl Block for RegistryBlock {
             ("retrieve", "/registry/cli-login") => routes::cli_login::page(ctx, &msg).await,
             ("retrieve", p) if p.starts_with("/registry/download/") => {
                 routes::download::get(ctx, &msg).await
-            }
-            // Catch remaining /registry/* GETs (package detail pages).
-            ("retrieve", p) if p.starts_with("/registry/") => {
-                routes::browse::package_detail(ctx, &msg).await
             }
             // Publish endpoint. `http_to_message` maps POST to the action
             // `"create"` (see `wafer-block-http-listener`); the dispatcher

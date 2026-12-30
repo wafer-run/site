@@ -5,7 +5,7 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Single-row summary used by the browse page and `/api/packages` listing.
+/// Single-row summary used by the search and `/api/packages` listing.
 #[derive(Serialize, Deserialize, Debug, Clone)]
 pub struct PackageSummary {
     pub org: String,
